@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
+
+
+# MLflow
+mlruns/
+.mlflow/
+
+# Local data / artifacts
+*.csv
+*.parquet
+*.pkl
+*.pickle
+*.npy
+*.h5
+*.log
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Archives
+*.zip
+*.tar.gz
