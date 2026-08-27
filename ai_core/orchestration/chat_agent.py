@@ -22,6 +22,11 @@ from dotenv import load_dotenv
 from groq import Groq
 
 from ai_core.guardrails_layer import validate_input, validate_output
+from ai_core.observability.mlflow_tracing import (
+    initialize as initialize_mlflow,
+    trace_run,
+    set_span_output,
+)
 
 load_dotenv()
 
@@ -405,18 +410,44 @@ def ask_chat(
 
     messages.append({"role": "user", "content": question})
 
+    initialize_mlflow()
     try:
-        client = Groq(api_key=GROQ_API_KEY)
-        response = client.chat.completions.create(
-            model=CHAT_LLM_MODEL,
-            messages=messages,
-            temperature=0.7,
-            top_p=0.8,
-            max_completion_tokens=500,
-            reasoning_effort="low",
-            reasoning_format="hidden",
-            stream=False,
-        )
+        with trace_run(
+            "finq.chat",
+            inputs={
+                "question": question[:2000],
+                "mode": "watchlist" if is_watchlist else "stock_analysis",
+                "tickers": allowed_tickers,
+                "history_turns": len(history or []),
+            },
+            tags={"component": "chat", "model": CHAT_LLM_MODEL},
+        ) as chat_span:
+            client = Groq(api_key=GROQ_API_KEY)
+            response = client.chat.completions.create(
+                model=CHAT_LLM_MODEL,
+                messages=messages,
+                temperature=0.7,
+                top_p=0.8,
+                max_completion_tokens=500,
+                reasoning_effort="low",
+                reasoning_format="hidden",
+                stream=False,
+            )
+            usage = getattr(response, "usage", None)
+            usage_dict = {}
+            if usage is not None:
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                    value = getattr(usage, key, None)
+                    if isinstance(value, (int, float)):
+                        usage_dict[key] = int(value)
+            set_span_output(
+                chat_span,
+                {
+                    "model": CHAT_LLM_MODEL,
+                    "token_usage": usage_dict,
+                    "finish_reason": getattr(response.choices[0], "finish_reason", None) if response.choices else None,
+                },
+            )
     except Exception as exc:
         raise RuntimeError(
             f"Chat model request failed ({CHAT_LLM_MODEL}): {exc}"

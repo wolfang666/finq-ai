@@ -12,6 +12,28 @@ from langchain_core.tools import tool
 
 logger = logging.getLogger("finqai.tools")
 
+# Market-analysis functions are optional at import time so the tool layer can
+# still load when the market module is unavailable.
+try:
+    from real_data.market_tool import (
+        compare_tickers as _compare_tickers,
+        find_by_condition as _find_by_condition,
+        get_current_signal as _get_current_signal,
+        get_market_analysis as _get_market_analysis,
+        scan_market as _scan_market,
+    )
+
+    MARKET_TOOLS_AVAILABLE = True
+except Exception as exc:  # pragma: no cover - defensive optional dependency path
+    logger.warning("Market-analysis tools unavailable: %s", exc)
+    MARKET_TOOLS_AVAILABLE = False
+    _compare_tickers = None
+    _find_by_condition = None
+    _get_current_signal = None
+    _get_market_analysis = None
+    _scan_market = None
+
+
 def _resolve_ticker(query: str) -> dict:
     """
     Resolve a natural-language company/security query to a

@@ -29,10 +29,11 @@ frontend/dist/
 .coverage
 htmlcov/
 
-
 # MLflow
 mlruns/
 .mlflow/
+mlflow.db
+mlflow.db-*
 
 # Local data / artifacts
 *.csv
@@ -47,6 +48,9 @@ mlruns/
 .env
 .env.local
 .env.*.local
+
+# Local reports
+guardrails-report.json
 
 # Archives
 *.zip

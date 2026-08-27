@@ -105,6 +105,11 @@ logger = logging.getLogger(
 )
 
 from ai_core.guardrails_layer import validate_output
+from ai_core.observability.mlflow_tracing import (
+    initialize as initialize_mlflow,
+    trace_run,
+    set_span_output,
+)
 
 
 # =============================================================================
@@ -1381,17 +1386,26 @@ The resolved ticker is authoritative.
 
         try:
 
-            result = agent_executor.invoke(
-                {
-                    "messages": [
-                        task_message
-                    ]
+            with trace_run(
+                f"finq.agent.{agent_name}",
+                inputs={
+                    "agent": agent_name,
+                    "ticker": ticker,
+                    "symbols": symbols,
                 },
-                config={
-                    "recursion_limit":
-                        cfg.max_iterations
-                },
-            )
+                tags={"component": "langgraph_agent", "agent": agent_name},
+            ) as agent_span:
+                result = agent_executor.invoke(
+                    {
+                        "messages": [
+                            task_message
+                        ]
+                    },
+                    config={
+                        "recursion_limit":
+                            cfg.max_iterations
+                    },
+                )
 
             elapsed = (
                 time.monotonic()
@@ -1472,6 +1486,24 @@ The resolved ticker is authoritative.
                         for field_name in ("positive_signals", "negative_signals", "key_themes", "evidence_summary", "confidence", "market_bias", "signal_relationship", "sentiment_score", "overall_sentiment"):
                             if not report_sentiment.get(field_name) and specialist_sentiment.get(field_name) is not None:
                                 report_sentiment[field_name] = specialist_sentiment.get(field_name)
+
+            # =================================================================
+            # MLflow observability
+            # =================================================================
+
+            set_span_output(
+                agent_span,
+                {
+                    "agent": agent_name,
+                    "ticker": ticker,
+                    "elapsed_seconds": round(elapsed, 3),
+                    "parsed": bool(
+                        isinstance(structured_output, dict)
+                        and structured_output.get("parsed", False)
+                    ),
+                    "output": structured_output,
+                },
+            )
 
             logger.info(
                 (
@@ -1839,10 +1871,29 @@ def run_analysis(
 
     t0 = time.monotonic()
 
-    final_state = app.invoke(
-        initial_state,
-        config=config,
-    )
+    initialize_mlflow()
+    with trace_run(
+        "finq.analysis",
+        inputs={
+            "query": query[:2000],
+            "symbols": symbols or [],
+            "thread_id": thread_id,
+        },
+        tags={"component": "langgraph_workflow", "thread_id": thread_id},
+    ) as workflow_span:
+        final_state = app.invoke(
+            initial_state,
+            config=config,
+        )
+
+        set_span_output(
+            workflow_span,
+            {
+                "ticker": final_state.get("ticker", ""),
+                "completed_agents": final_state.get("completed_agents", []),
+                "error_count": len(final_state.get("error_log", [])),
+            },
+        )
 
     elapsed = (
         time.monotonic()
