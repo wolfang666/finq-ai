@@ -89,6 +89,8 @@ from ai_core.config.agent_config import (
 
 from ai_core.tools.agent_tools import (
     resolve_ticker,
+    get_market_analysis,
+    get_sentiment_context,
     RESEARCH_TOOLS,
     SENTIMENT_TOOLS,
     ANOMALY_TOOLS,
@@ -958,18 +960,23 @@ def supervisor_node(
             "report",
         ]
 
+    elif has_sentiment:
+        # An explicit sentiment request remains a sentiment task even when
+        # the query mentions news/headlines/recent events. The sentiment
+        # specialist is responsible for deriving sentiment from the
+        # available evidence; generic research is only selected when news
+        # is requested without an explicit sentiment intent.
+        plan = [
+            "sentiment",
+            "report",
+        ]
+
     elif any(
         keyword in query
         for keyword in news_keywords
     ):
         plan = [
             "research",
-            "report",
-        ]
-
-    elif has_sentiment:
-        plan = [
-            "sentiment",
             "report",
         ]
 
@@ -1119,60 +1126,306 @@ def _parse_agent_json(
     output_text: str,
     ticker: str,
 ) -> dict:
-    """Parse JSON returned by an agent, including fenced/embedded JSON."""
-    if not output_text:
+    """Parse agent JSON robustly, including structured content and truncation."""
+
+    # LangChain providers may return content as a string or as a list of
+    # content blocks. Normalize both forms before parsing.
+    if isinstance(output_text, list):
+        parts = []
+        for block in output_text:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                text_value = block.get("text") or block.get("content")
+                if isinstance(text_value, str):
+                    parts.append(text_value)
+        text = "".join(parts).strip()
+    else:
+        text = str(output_text or "").strip()
+
+    if not text:
         return {
             "ticker": ticker,
             "parsed": False,
         }
 
-    text = str(output_text).strip()
+    def _accept(value: Any) -> dict | None:
+        if not isinstance(value, dict):
+            return None
+        value.setdefault("ticker", ticker)
+        value["parsed"] = True
+        return value
 
     # 1. Plain JSON.
     try:
-        value = json.loads(text)
-        if isinstance(value, dict):
-            value.setdefault("ticker", ticker)
-            value["parsed"] = True
+        value = _accept(json.loads(text))
+        if value is not None:
             return value
     except (json.JSONDecodeError, TypeError, ValueError):
         pass
 
-    # 2. Markdown code fence.
+    # 2. Markdown JSON code fence.
     fenced = re.search(
-        r"```(?:json)?\s*(\{.*\})\s*```",
+        r"```(?:json)?\s*(\{.*?\})\s*```",
         text,
         flags=re.DOTALL | re.IGNORECASE,
     )
     if fenced:
         try:
-            value = json.loads(fenced.group(1))
-            if isinstance(value, dict):
-                value.setdefault("ticker", ticker)
-                value["parsed"] = True
+            value = _accept(json.loads(fenced.group(1)))
+            if value is not None:
                 return value
         except (json.JSONDecodeError, TypeError, ValueError):
             pass
 
-    # 3. JSON embedded in surrounding text.
-    start = text.find("{")
-    end = text.rfind("}")
-    if start != -1 and end > start:
-        candidate = text[start:end + 1]
+    # 3. JSON object embedded in surrounding text. Try each opening brace
+    # rather than relying on the final closing brace, which can belong to a
+    # later non-JSON object or be absent when the model output is truncated.
+    starts = [m.start() for m in re.finditer(r"\{", text)]
+    for start_pos in starts:
+        candidate = text[start_pos:]
+        end = candidate.rfind("}")
+        if end <= 0:
+            continue
         try:
-            value = json.loads(candidate)
-            if isinstance(value, dict):
-                value.setdefault("ticker", ticker)
-                value["parsed"] = True
+            value = _accept(json.loads(candidate[:end + 1]))
+            if value is not None:
                 return value
         except (json.JSONDecodeError, TypeError, ValueError):
-            pass
+            continue
+
+    # 4. Best-effort extraction from truncated JSON. This is intentionally
+    # limited to fields in the sentiment schema; it never invents values.
+    partial: dict[str, Any] = {"ticker": ticker}
+
+    def _extract_string(key: str):
+        pattern = (
+            r'"' + re.escape(key) +
+            r'"\s*:\s*"((?:\\.|[^"\\])*)(?:"|$)'
+        )
+        match = re.search(pattern, text, flags=re.DOTALL)
+        if not match:
+            return None
+        raw = match.group(1)
+        try:
+            return json.loads('"' + raw + '"')
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return raw
+
+    def _extract_number(key: str):
+        match = re.search(
+            r'"' + re.escape(key) + r'"\s*:\s*(-?\d+(?:\.\d+)?)',
+            text,
+        )
+        if not match:
+            return None
+        try:
+            return float(match.group(1))
+        except ValueError:
+            return None
+
+    def _extract_array(key: str):
+        match = re.search(
+            r'"' + re.escape(key) + r'"\s*:\s*(\[[^\]]*\])',
+            text,
+            flags=re.DOTALL,
+        )
+        if not match:
+            return None
+        try:
+            value = json.loads(match.group(1))
+            return value if isinstance(value, list) else None
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return None
+
+    for key in (
+        "ticker",
+        "overall_sentiment",
+        "market_bias",
+        "signal_relationship",
+        "confidence",
+        "data_source",
+        "evidence_summary",
+    ):
+        value = _extract_string(key)
+        if value is not None:
+            partial[key] = value
+
+    score = _extract_number("sentiment_score")
+    if score is not None:
+        partial["sentiment_score"] = score
+
+    for key in (
+        "positive_signals",
+        "negative_signals",
+        "key_themes",
+        "sources",
+    ):
+        value = _extract_array(key)
+        if value is not None:
+            partial[key] = value
+
+    meaningful = {
+        "overall_sentiment",
+        "sentiment_score",
+        "market_bias",
+        "signal_relationship",
+        "confidence",
+        "evidence_summary",
+        "positive_signals",
+        "negative_signals",
+        "key_themes",
+        "sources",
+        "data_source",
+    }
+
+    if any(key in partial for key in meaningful):
+        partial["parsed"] = True
+        partial["partial_parse"] = True
+        partial["raw_output"] = text
+        return partial
 
     return {
         "raw_output": text,
         "parsed": False,
         "ticker": ticker,
     }
+
+
+# =============================================================================
+# Authoritative Sentiment Recovery
+# =============================================================================
+
+def _recover_sentiment_from_tool(
+    ticker: str,
+    existing: dict | None = None,
+) -> dict:
+    """
+    Recover/complete sentiment output directly from the authoritative
+    FinBERT sentiment tool when the SentimentAgent LLM response is malformed,
+    truncated, or incomplete.
+
+    The LLM is still used for orchestration/interpretation, but the numerical
+    sentiment evidence comes from get_sentiment_context(). This prevents an
+    intermittent malformed LLM response from turning a valid sentiment
+    analysis into `parsed=False` or `unavailable`.
+    """
+    base = dict(existing) if isinstance(existing, dict) else {}
+
+    if not ticker:
+        return base
+
+    try:
+        raw = get_sentiment_context.invoke({"symbol": ticker})
+
+        if isinstance(raw, str):
+            try:
+                tool_data = json.loads(raw)
+            except (json.JSONDecodeError, TypeError, ValueError):
+                tool_data = None
+        elif isinstance(raw, dict):
+            tool_data = raw
+        else:
+            tool_data = None
+
+        if not isinstance(tool_data, dict):
+            return base
+
+        # Some tool wrappers may nest the actual result.
+        candidates = [tool_data]
+        for key in ("sentiment", "sentiment_analysis", "result", "data"):
+            nested = tool_data.get(key)
+            if isinstance(nested, dict):
+                candidates.append(nested)
+
+        authoritative = next(
+            (
+                candidate
+                for candidate in candidates
+                if any(
+                    key in candidate
+                    for key in (
+                        "overall_sentiment",
+                        "sentiment_score",
+                        "sentiment_index",
+                        "positive_count",
+                        "negative_count",
+                    )
+                )
+            ),
+            tool_data,
+        )
+
+        # Copy evidence fields from the authoritative tool result only when
+        # they exist. Existing LLM interpretation is retained for qualitative
+        # fields that the tool does not provide.
+        evidence_keys = (
+            "ticker",
+            "overall_sentiment",
+            "sentiment_score",
+            "sentiment_index",
+            "positive_signals",
+            "negative_signals",
+            "positive_count",
+            "negative_count",
+            "article_count",
+            "key_themes",
+            "evidence_summary",
+            "sources",
+            "data_source",
+            "available",
+        )
+
+        for key in evidence_keys:
+            value = authoritative.get(key)
+            if value is not None:
+                # Numerical/authoritative sentiment evidence must not be
+                # replaced by an LLM-generated value.
+                if key in (
+                    "sentiment_score",
+                    "sentiment_index",
+                    "overall_sentiment",
+                    "positive_count",
+                    "negative_count",
+                    "article_count",
+                    "positive_signals",
+                    "negative_signals",
+                    "sources",
+                    "data_source",
+                    "available",
+                ):
+                    base[key] = value
+                elif not base.get(key):
+                    base[key] = value
+
+        # The tool is authoritative for the ticker too.
+        base["ticker"] = str(
+            authoritative.get("ticker") or ticker
+        ).strip().upper()
+
+        # If the tool exposed a valid sentiment result, the state should not
+        # be marked as malformed merely because the LLM response was bad.
+        if any(
+            key in base
+            for key in (
+                "overall_sentiment",
+                "sentiment_score",
+                "sentiment_index",
+            )
+        ):
+            base["parsed"] = True
+            base["sentiment_recovered"] = True
+            base["sentiment_source"] = "get_sentiment_context"
+
+        return base
+
+    except Exception as exc:
+        logger.warning(
+            "Could not recover authoritative sentiment for %s: %s",
+            ticker,
+            exc,
+        )
+        return base
 
 
 # =============================================================================
@@ -1292,6 +1545,25 @@ def _make_agent_node(
                     ]
                 )[:4000]
             )
+
+        # =====================================================================
+        # Authoritative market-analysis context
+        # =====================================================================
+        if agent_name == "anomaly" and ticker:
+            try:
+                market_tool_output = get_market_analysis.invoke(
+                    {"symbol": ticker}
+                )
+                context_parts.append(
+                    "Authoritative market-analysis tool result:\n"
+                    + str(market_tool_output)[:8000]
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Could not prefetch market analysis for %s: %s",
+                    ticker,
+                    exc,
+                )
 
         # =====================================================================
         # Report context
@@ -1465,6 +1737,159 @@ The resolved ticker is authoritative.
                 output_text,
                 ticker,
             )
+
+            # =================================================================
+            # Authoritative sentiment recovery
+            # =================================================================
+            #
+            # The SentimentAgent occasionally returns a malformed/truncated
+            # final message after successfully using its tools. In that case
+            # the FinBERT tool already contains the required evidence, so do
+            # not discard it. Recover/complete the sentiment state directly
+            # from the authoritative tool result.
+            #
+            # This also fills missing authoritative sentiment fields when the
+            # LLM returned only a partial JSON object.
+            #
+            if agent_name == "sentiment":
+                sentiment_needs_recovery = (
+                    not isinstance(structured_output, dict)
+                    or not structured_output.get("parsed", False)
+                    or not any(
+                        structured_output.get(key) is not None
+                        for key in (
+                            "overall_sentiment",
+                            "sentiment_score",
+                            "sentiment_index",
+                        )
+                    )
+                )
+
+                if sentiment_needs_recovery:
+                    recovered_sentiment = _recover_sentiment_from_tool(
+                        ticker,
+                        structured_output
+                        if isinstance(structured_output, dict)
+                        else {},
+                    )
+                    if recovered_sentiment.get("parsed", False):
+                        structured_output = recovered_sentiment
+                else:
+                    # Even when JSON parsed successfully, use the authoritative
+                    # tool to prevent an LLM from replacing FinBERT evidence.
+                    structured_output = _recover_sentiment_from_tool(
+                        ticker,
+                        structured_output,
+                    )
+
+            # =================================================================
+            # Authoritative market-analysis normalization
+            # =================================================================
+            #
+            # The market-analysis tool is the source of truth for numerical
+            # market evidence. The anomaly agent is still invoked for
+            # orchestration and interpretation, but its LLM response must not
+            # replace valid tool evidence with a malformed/truncated response.
+            #
+            # get_market_analysis() stores its main values under
+            # current_signal, while _fallback_report() expects trend,
+            # volatility and anomaly at the top level. Normalize the tool
+            # result before it is written to state["anomaly_results"].
+            #
+            if agent_name == "anomaly" and ticker:
+                try:
+                    authoritative = get_market_analysis.invoke(
+                        {"symbol": ticker}
+                    )
+
+                    if isinstance(authoritative, str):
+                        try:
+                            authoritative = json.loads(authoritative)
+                        except (json.JSONDecodeError, TypeError, ValueError):
+                            authoritative = None
+
+                    if isinstance(authoritative, dict):
+                        current_signal = authoritative.get("current_signal") or {}
+
+                        trend = (
+                            authoritative.get("trend_analysis")
+                            or current_signal.get("trend")
+                            or {}
+                        )
+
+                        volatility = (
+                            authoritative.get("volatility_regime")
+                            or current_signal.get("volatility")
+                            or {}
+                        )
+
+                        seasonality = (
+                            authoritative.get("seasonality_analysis")
+                            or current_signal.get("seasonality")
+                            or {}
+                        )
+
+                        anomaly = (
+                            authoritative.get("anomaly")
+                            or current_signal.get("anomaly")
+                            or {}
+                        )
+
+                        normalized_market = {
+                            "ticker": ticker,
+                            "bars": authoritative.get("bars"),
+                            "date_range": authoritative.get("date_range"),
+                            "date": current_signal.get("date"),
+                            "return_pct": current_signal.get("return_pct"),
+                            "trend": trend,
+                            "momentum_20_pct": trend.get("momentum_20_pct"),
+                            "volatility": volatility,
+                            "volatility_regime": volatility,
+                            "seasonality": seasonality,
+                            "seasonality_analysis": seasonality,
+                            "anomaly": anomaly,
+                            "historical_anomalies": authoritative.get(
+                                "historical_anomalies",
+                                [],
+                            ),
+                            "flags": current_signal.get("flags", []),
+                            "trend_analysis": authoritative.get(
+                                "trend_analysis",
+                                trend,
+                            ),
+                            "evidence": authoritative,
+                            "confidence": (
+                                structured_output.get("confidence", "high")
+                                if isinstance(structured_output, dict)
+                                else "high"
+                            ),
+                            "parsed": True,
+                            "source": "get_market_analysis",
+                        }
+
+                        # Preserve useful qualitative interpretation from the
+                        # anomaly agent, but keep numerical market evidence
+                        # authoritative.
+                        if isinstance(structured_output, dict):
+                            for key in ("evidence", "confidence"):
+                                if key in structured_output:
+                                    normalized_market[key] = structured_output[key]
+
+                        structured_output = normalized_market
+
+                        logger.info(
+                            "AnomalyAgent: normalized authoritative market "
+                            "analysis for %s",
+                            ticker,
+                        )
+
+                except Exception as exc:
+                    logger.warning(
+                        "Could not normalize authoritative market analysis "
+                        "for %s: %s",
+                        ticker,
+                        exc,
+                    )
 
             # A report is a user-facing contract. If the LLM returns malformed
             # JSON, an empty object, or omits the executive summary, preserve the

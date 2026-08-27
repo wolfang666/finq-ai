@@ -1,0 +1,37 @@
+[
+  {
+    "id": "market_nvda",
+    "query": "Analyse Nvidia current market behaviour including trend, volatility, seasonality and anomaly status. Do not predict the future price.",
+    "symbols": ["NVDA"],
+    "expected_ticker": "NVDA",
+    "expected_agents": ["ticker_resolver", "anomaly", "report"]
+  },
+  {
+    "id": "sentiment_aapl",
+    "query": "Analyse Apple's current sentiment from recent news.",
+    "symbols": ["AAPL"],
+    "expected_ticker": "AAPL",
+    "expected_agents": ["ticker_resolver", "sentiment", "report"]
+  },
+  {
+    "id": "news_tsla",
+    "query": "What are the latest news and recent events surrounding Tesla?",
+    "symbols": ["TSLA"],
+    "expected_ticker": "TSLA",
+    "expected_agents": ["ticker_resolver", "research", "report"]
+  },
+  {
+    "id": "combined_msft",
+    "query": "Analyse Microsoft's sentiment and current market behaviour.",
+    "symbols": ["MSFT"],
+    "expected_ticker": "MSFT",
+    "expected_agents": ["ticker_resolver", "sentiment", "anomaly", "report"]
+  },
+  {
+    "id": "combined_nvda_natural",
+    "query": "Analyse Nvidia's sentiment and current market behaviour.",
+    "symbols": [],
+    "expected_ticker": "NVDA",
+    "expected_agents": ["ticker_resolver", "sentiment", "anomaly", "report"]
+  }
+]

@@ -835,7 +835,7 @@ def resolve_ticker(
     )
 
 
-
+@tool
 def get_sentiment_context(
     symbol: str,
     max_articles: int = 8,
@@ -1243,7 +1243,7 @@ def web_search_financial_news(
 
     try:
 
-        from duckduckgo_search import DDGS
+        from ddgs import DDGS
 
         results = []
 

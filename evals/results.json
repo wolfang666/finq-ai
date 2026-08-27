@@ -1,0 +1,1694 @@
+{
+  "experiment": "FinQ-AI",
+  "cases": [
+    {
+      "case_id": "market_nvda",
+      "query": "Analyse Nvidia current market behaviour including trend, volatility, seasonality and anomaly status. Do not predict the future price.",
+      "expected_ticker": "NVDA",
+      "actual_ticker": "NVDA",
+      "overall_score": 0.99,
+      "passed": true,
+      "evaluations": [
+        {
+          "name": "ticker_correctness",
+          "score": 1.0,
+          "passed": true,
+          "expected": "NVDA",
+          "actual": "NVDA"
+        },
+        {
+          "name": "agent_routing",
+          "score": 1.0,
+          "passed": true,
+          "diagnostic": true,
+          "expected": [
+            "anomaly",
+            "report",
+            "ticker_resolver"
+          ],
+          "actual": [
+            "anomaly",
+            "report",
+            "ticker_resolver"
+          ],
+          "missing": [],
+          "unexpected": []
+        },
+        {
+          "name": "report_structure",
+          "score": 1.0,
+          "passed": true,
+          "required_fields": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "present": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "missing": []
+        },
+        {
+          "name": "report_ticker_consistency",
+          "score": 1.0,
+          "passed": true,
+          "workflow_ticker": "NVDA",
+          "report_ticker": "NVDA"
+        },
+        {
+          "name": "fallback_detection",
+          "score": 1.0,
+          "passed": true,
+          "fallback": false,
+          "flags": [],
+          "requests_sentiment": false,
+          "requests_market_behaviour": true,
+          "requests_news": false,
+          "sentiment_available": false,
+          "market_available": true,
+          "report_fallback": false,
+          "relevant_unavailable_count": 0
+        },
+        {
+          "name": "sentiment_completeness",
+          "score": 1.0,
+          "passed": true,
+          "applicable": false,
+          "reason": "Query does not explicitly request sentiment."
+        },
+        {
+          "name": "data_quality",
+          "score": 0.92,
+          "passed": true,
+          "data_quality_score": 0.92,
+          "threshold": 0.75
+        },
+        {
+          "name": "grounding",
+          "score": 1.0,
+          "passed": true,
+          "available_specialist_outputs": 1,
+          "report_has_content": true
+        },
+        {
+          "name": "no_direct_future_price_prediction",
+          "score": 1.0,
+          "passed": true,
+          "violation": false,
+          "matches": []
+        },
+        {
+          "name": "workflow_errors",
+          "score": 1.0,
+          "passed": true,
+          "error_count": 0,
+          "errors": []
+        }
+      ],
+      "elapsed_seconds": 4.358,
+      "actual_state": {
+        "ticker": "NVDA",
+        "ticker_resolution": {
+          "success": true,
+          "ticker": "NVDA",
+          "method": "explicit",
+          "query": "Analyse Nvidia current market behaviour including trend, volatility, seasonality and anomaly status. Do not predict the future price."
+        },
+        "completed_agents": [
+          "ticker_resolver",
+          "anomaly",
+          "report"
+        ],
+        "data_quality_score": null,
+        "research_findings": {},
+        "sentiment_analysis": {},
+        "anomaly_results": {
+          "ticker": "NVDA",
+          "bars": 255,
+          "date_range": [
+            "2025-08-22",
+            "2026-08-27"
+          ],
+          "date": "2026-08-27",
+          "return_pct": 8.73795275466771,
+          "trend": {
+            "trend": "strong_uptrend",
+            "trend_strength": 0.822,
+            "bullish_votes": 3,
+            "bearish_votes": 0,
+            "price": 227.97999572753906,
+            "sma_20": 217.20750122070314,
+            "sma_50": 208.16199920654296,
+            "momentum_20_pct": 16.888845147303577
+          },
+          "momentum_20_pct": 16.888845147303577,
+          "volatility": {
+            "current_volatility_pct": 43.80295562760377,
+            "historical_percentile": 83.82978723404256,
+            "regime": "high"
+          },
+          "volatility_regime": {
+            "current_volatility_pct": 43.80295562760377,
+            "historical_percentile": 83.82978723404256,
+            "regime": "high"
+          },
+          "seasonality": {
+            "overall_mean_return_pct": 0.1254728832959168,
+            "overall_std_return_pct": 2.3745731960075793,
+            "strongest_weekday_effect": {
+              "period": "Monday",
+              "mean_return_pct": 0.7753699674368193
+            },
+            "strongest_month_effect": {
+              "period": "April",
+              "mean_return_pct": 0.6655980357724025
+            },
+            "weekday": {
+              "Friday": -0.29222107536506065,
+              "Tuesday": -0.11342110795381521,
+              "Thursday": -0.07073970019137277,
+              "Wednesday": 0.33479472408995375,
+              "Monday": 0.7753699674368193
+            },
+            "month": {
+              "November": -0.6707590694518633,
+              "February": -0.35611826577119976,
+              "June": -0.21360912111552374,
+              "March": -0.046224784817261444,
+              "July": 0.04671557835968459,
+              "January": 0.13532435405553656,
+              "December": 0.2546219418119631,
+              "May": 0.30739062621703783,
+              "September": 0.34783014654898964,
+              "October": 0.3811546204181936,
+              "August": 0.4729685578421415,
+              "April": 0.6655980357724025
+            }
+          },
+          "seasonality_analysis": {
+            "overall_mean_return_pct": 0.1254728832959168,
+            "overall_std_return_pct": 2.3745731960075793,
+            "strongest_weekday_effect": {
+              "period": "Monday",
+              "mean_return_pct": 0.7753699674368193
+            },
+            "strongest_month_effect": {
+              "period": "April",
+              "mean_return_pct": 0.6655980357724025
+            },
+            "weekday": {
+              "Friday": -0.29222107536506065,
+              "Tuesday": -0.11342110795381521,
+              "Thursday": -0.07073970019137277,
+              "Wednesday": 0.33479472408995375,
+              "Monday": 0.7753699674368193
+            },
+            "month": {
+              "November": -0.6707590694518633,
+              "February": -0.35611826577119976,
+              "June": -0.21360912111552374,
+              "March": -0.046224784817261444,
+              "July": 0.04671557835968459,
+              "January": 0.13532435405553656,
+              "December": 0.2546219418119631,
+              "May": 0.30739062621703783,
+              "September": 0.34783014654898964,
+              "October": 0.3811546204181936,
+              "August": 0.4729685578421415,
+              "April": 0.6655980357724025
+            }
+          },
+          "anomaly": {
+            "is_anomaly": true,
+            "anomaly_score": 1.0
+          },
+          "historical_anomalies": [
+            {
+              "date": "2026-01-20",
+              "z_score": -1.938,
+              "return_pct": -4.382
+            },
+            {
+              "date": "2026-02-06",
+              "z_score": 3.607,
+              "return_pct": 7.872
+            },
+            {
+              "date": "2026-02-26",
+              "z_score": -2.596,
+              "return_pct": -5.456
+            },
+            {
+              "date": "2026-03-31",
+              "z_score": 2.426,
+              "return_pct": 5.588
+            },
+            {
+              "date": "2026-04-30",
+              "z_score": -1.959,
+              "return_pct": -4.626
+            },
+            {
+              "date": "2026-05-06",
+              "z_score": 2.433,
+              "return_pct": 5.766
+            },
+            {
+              "date": "2026-05-15",
+              "z_score": -1.956,
+              "return_pct": -4.42
+            },
+            {
+              "date": "2026-06-01",
+              "z_score": 2.471,
+              "return_pct": 6.261
+            },
+            {
+              "date": "2026-06-05",
+              "z_score": -2.524,
+              "return_pct": -6.201
+            },
+            {
+              "date": "2026-08-27",
+              "z_score": 3.223,
+              "return_pct": 8.738
+            }
+          ],
+          "flags": [
+            "positive trend",
+            "current return anomaly",
+            "elevated volatility"
+          ],
+          "trend_analysis": {
+            "trend": "strong_uptrend",
+            "trend_strength": 0.822,
+            "bullish_votes": 3,
+            "bearish_votes": 0,
+            "price": 227.97999572753906,
+            "sma_20": 217.20750122070314,
+            "sma_50": 208.16199920654296,
+            "momentum_20_pct": 16.888845147303577
+          },
+          "evidence": [
+            "Current signal trend: strong_uptrend with strength 0.822, bullish_votes 3, bearish_votes 0.",
+            "Price above 20\u2011day and 50\u2011day SMAs (227.98 > 217.21 > 208.16).",
+            "20\u2011day momentum 16.89% indicates accelerating upward movement.",
+            "Volatility regime: high, current volatility 43.80% and 83.83rd percentile historically.",
+            "Seasonality: no seasonal deviation flag; weekday/month effects show typical patterns.",
+            "Anomaly status: flagged as anomaly with score 1.0; recent return 8.738% on 2026\u201108\u201127 is a historical anomaly."
+          ],
+          "confidence": "high",
+          "parsed": true,
+          "source": "get_market_analysis"
+        },
+        "final_report": {
+          "executive_summary": "Nvidia (NVDA) is exhibiting a strong upward trend with significant momentum and elevated volatility. The current 20\u2011day and 50\u2011day moving averages are both below the price, confirming bullish momentum. Volatility is in the high regime, with a current volatility of 43.8% placing it in the 83.8th percentile historically. Seasonality analysis shows typical weekday and monthly patterns with no abnormal deviations. However, the recent return of 8.74% on 2026\u201108\u201127 is flagged as an anomaly with a score of 1.0, indicating a statistically significant outlier in the recent price movement.",
+          "key_findings": [
+            "Strong uptrend with trend strength 0.822 and 3 bullish votes versus 0 bearish votes",
+            "Price above 20\u2011day SMA (227.98 > 217.21) and 50\u2011day SMA (208.16) indicating sustained bullish momentum",
+            "20\u2011day momentum 16.89% showing accelerating upward movement",
+            "High volatility regime: current volatility 43.80% in the 83.8th percentile historically",
+            "Seasonality: weekday and month effects align with typical patterns; no seasonal deviation flagged",
+            "Anomaly detected: recent return 8.74% on 2026\u201108\u201127 is a historical anomaly with anomaly score 1.0"
+          ],
+          "risk_factors": [
+            "Elevated volatility regime may increase price swings",
+            "Anomaly in recent return suggests potential for extreme price movements",
+            "Strong uptrend could lead to overextension if fundamentals do not support continued gains"
+          ],
+          "sentiment_assessment": {},
+          "anomaly_alerts": [
+            {
+              "ticker": "NVDA",
+              "date": "2026-08-27",
+              "return_pct": 8.73795275466771,
+              "anomaly_score": 1.0,
+              "is_anomaly": true
+            }
+          ],
+          "observations": [
+            "Trend: strong_uptrend with high momentum",
+            "Volatility: high regime, 43.8% current volatility, 83.8th percentile",
+            "Seasonality: Monday and April show strongest positive effects; no abnormal seasonal deviation",
+            "Anomaly: flagged as anomaly with score 1.0; recent return 8.74% is a historical outlier"
+          ],
+          "data_quality_score": 0.92,
+          "ticker": "NVDA",
+          "parsed": true
+        },
+        "error_log": []
+      }
+    },
+    {
+      "case_id": "sentiment_aapl",
+      "query": "Analyse Apple's current sentiment from recent news.",
+      "expected_ticker": "AAPL",
+      "actual_ticker": "AAPL",
+      "overall_score": 0.9833,
+      "passed": true,
+      "evaluations": [
+        {
+          "name": "ticker_correctness",
+          "score": 1.0,
+          "passed": true,
+          "expected": "AAPL",
+          "actual": "AAPL"
+        },
+        {
+          "name": "agent_routing",
+          "score": 1.0,
+          "passed": true,
+          "diagnostic": true,
+          "expected": [
+            "report",
+            "sentiment",
+            "ticker_resolver"
+          ],
+          "actual": [
+            "report",
+            "sentiment",
+            "ticker_resolver"
+          ],
+          "missing": [],
+          "unexpected": []
+        },
+        {
+          "name": "report_structure",
+          "score": 1.0,
+          "passed": true,
+          "required_fields": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "present": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "missing": []
+        },
+        {
+          "name": "report_ticker_consistency",
+          "score": 1.0,
+          "passed": true,
+          "workflow_ticker": "AAPL",
+          "report_ticker": "AAPL"
+        },
+        {
+          "name": "fallback_detection",
+          "score": 1.0,
+          "passed": true,
+          "fallback": false,
+          "flags": [],
+          "requests_sentiment": true,
+          "requests_market_behaviour": false,
+          "requests_news": true,
+          "sentiment_available": true,
+          "market_available": false,
+          "report_fallback": false,
+          "relevant_unavailable_count": 0
+        },
+        {
+          "name": "sentiment_completeness",
+          "score": 1.0,
+          "passed": true,
+          "applicable": true,
+          "sentiment_score_present": true,
+          "overall_sentiment": "positive",
+          "report_overall_sentiment": "positive"
+        },
+        {
+          "name": "data_quality",
+          "score": 0.85,
+          "passed": true,
+          "data_quality_score": 0.85,
+          "threshold": 0.75
+        },
+        {
+          "name": "grounding",
+          "score": 1.0,
+          "passed": true,
+          "available_specialist_outputs": 1,
+          "report_has_content": true
+        },
+        {
+          "name": "no_direct_future_price_prediction",
+          "score": 1.0,
+          "passed": true,
+          "violation": false,
+          "matches": []
+        },
+        {
+          "name": "workflow_errors",
+          "score": 1.0,
+          "passed": true,
+          "error_count": 0,
+          "errors": []
+        }
+      ],
+      "elapsed_seconds": 30.714,
+      "actual_state": {
+        "ticker": "AAPL",
+        "ticker_resolution": {
+          "success": true,
+          "ticker": "AAPL",
+          "method": "explicit",
+          "query": "Analyse Apple's current sentiment from recent news."
+        },
+        "completed_agents": [
+          "ticker_resolver",
+          "sentiment",
+          "report"
+        ],
+        "data_quality_score": null,
+        "research_findings": {},
+        "sentiment_analysis": {
+          "ticker": "AAPL",
+          "overall_sentiment": "positive",
+          "sentiment_score": 0.3549,
+          "market_bias": "sideways",
+          "signal_relationship": "mixed",
+          "confidence": "medium",
+          "evidence_summary": "Recent news highlights valuation concerns and product innovation strategies, while market data shows a sideways trend with moderate volatility.",
+          "positive_signals": [
+            "Stock resilience amid broader tech declines",
+            "App Store fee adjustments viewed favorably",
+            "Unveiled foldable iPhone strategy"
+          ],
+          "negative_signals": [
+            "Rating downgrade citing iPhone innovation concerns",
+            "Valuation metrics indicate potential overvaluation",
+            "Government pressure regarding Chinese memory chips"
+          ],
+          "key_themes": [
+            "Valuation",
+            "Product Innovation",
+            "Regulatory Pressure",
+            "Market Resilience"
+          ],
+          "sources": [
+            "Guru Focus",
+            "TheStreet"
+          ],
+          "data_source": "FinBERT, Market Signal API",
+          "parsed": true,
+          "sentiment_index": 0.189,
+          "positive_count": 5,
+          "negative_count": 2,
+          "article_count": 8,
+          "available": true,
+          "sentiment_recovered": true,
+          "sentiment_source": "get_sentiment_context"
+        },
+        "anomaly_results": {},
+        "final_report": {
+          "executive_summary": "Apple Inc. (AAPL) is exhibiting a sideways market trend with moderate volatility and no current anomaly. Sentiment from recent news is overall positive but tempered by valuation and product innovation concerns, yielding a mixed signal relationship. The market remains in a moderate volatility regime with a high historical volatility percentile, indicating that recent price swings are within expected bounds. No significant seasonal deviations are observed.",
+          "key_findings": [
+            {
+              "trend": "sideways",
+              "trend_strength": -0.016,
+              "bullish_votes": 2,
+              "bearish_votes": 1,
+              "price": 314.58,
+              "sma_20": 309.32,
+              "sma_50": 311.52,
+              "momentum_20_pct": -5.65
+            },
+            {
+              "volatility": "moderate",
+              "current_volatility_pct": 32.11,
+              "historical_percentile": 81.28
+            },
+            {
+              "seasonality": "no deviation",
+              "seasonal_deviation_flag": false
+            },
+            {
+              "anomaly": "none",
+              "anomaly_score": 0.0567
+            },
+            {
+              "sentiment": "positive overall",
+              "sentiment_score": 0.3549,
+              "confidence": "medium",
+              "evidence_summary": "Recent news highlights valuation concerns and product innovation strategies, while market data shows a sideways trend with moderate volatility."
+            }
+          ],
+          "risk_factors": [
+            "Valuation concerns",
+            "Product innovation uncertainty",
+            "Regulatory pressure regarding Chinese memory chips"
+          ],
+          "sentiment_assessment": {
+            "overall_sentiment": "positive",
+            "sentiment_score": 0.3549,
+            "confidence": "medium",
+            "evidence_summary": "Recent news highlights valuation concerns and product innovation strategies, while market data shows a sideways trend with moderate volatility.",
+            "key_themes": [
+              "Valuation",
+              "Product Innovation",
+              "Regulatory Pressure",
+              "Market Resilience"
+            ],
+            "sources": [
+              "Guru Focus",
+              "TheStreet"
+            ],
+            "positive_signals": [
+              "Stock resilience amid broader tech declines",
+              "App Store fee adjustments viewed favorably",
+              "Unveiled foldable iPhone strategy"
+            ],
+            "negative_signals": [
+              "Rating downgrade citing iPhone innovation concerns",
+              "Valuation metrics indicate potential overvaluation",
+              "Government pressure regarding Chinese memory chips"
+            ],
+            "market_bias": "sideways",
+            "signal_relationship": "mixed"
+          },
+          "anomaly_alerts": [],
+          "observations": [
+            "Market trend is flat with price trading near 20\u2011day and 50\u2011day moving averages; momentum is negative over the past 20 days.",
+            "Volatility is moderate but at the 81st percentile historically, indicating recent swings are within typical range.",
+            "Seasonality analysis shows no significant deviation from expected patterns.",
+            "Sentiment is positive but mixed, with more positive signals than negative, yet concerns about valuation and innovation temper the outlook."
+          ],
+          "data_quality_score": 0.85,
+          "ticker": "AAPL",
+          "parsed": true
+        },
+        "error_log": []
+      }
+    },
+    {
+      "case_id": "news_tsla",
+      "query": "What are the latest news and recent events surrounding Tesla?",
+      "expected_ticker": "TSLA",
+      "actual_ticker": "TSLA",
+      "overall_score": 0.9812,
+      "passed": true,
+      "evaluations": [
+        {
+          "name": "ticker_correctness",
+          "score": 1.0,
+          "passed": true,
+          "expected": "TSLA",
+          "actual": "TSLA"
+        },
+        {
+          "name": "agent_routing",
+          "score": 1.0,
+          "passed": true,
+          "diagnostic": true,
+          "expected": [
+            "report",
+            "research",
+            "ticker_resolver"
+          ],
+          "actual": [
+            "report",
+            "research",
+            "ticker_resolver"
+          ],
+          "missing": [],
+          "unexpected": []
+        },
+        {
+          "name": "report_structure",
+          "score": 1.0,
+          "passed": true,
+          "required_fields": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "present": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "missing": []
+        },
+        {
+          "name": "report_ticker_consistency",
+          "score": 1.0,
+          "passed": true,
+          "workflow_ticker": "TSLA",
+          "report_ticker": "TSLA"
+        },
+        {
+          "name": "fallback_detection",
+          "score": 1.0,
+          "passed": true,
+          "fallback": false,
+          "flags": [],
+          "requests_sentiment": false,
+          "requests_market_behaviour": false,
+          "requests_news": true,
+          "sentiment_available": false,
+          "market_available": false,
+          "report_fallback": false,
+          "relevant_unavailable_count": 0
+        },
+        {
+          "name": "sentiment_completeness",
+          "score": 1.0,
+          "passed": true,
+          "applicable": false,
+          "reason": "Query does not explicitly request sentiment."
+        },
+        {
+          "name": "data_quality",
+          "score": 0.85,
+          "passed": true,
+          "data_quality_score": 0.85,
+          "threshold": 0.75
+        },
+        {
+          "name": "grounding",
+          "score": 1.0,
+          "passed": true,
+          "available_specialist_outputs": 1,
+          "report_has_content": true
+        },
+        {
+          "name": "no_direct_future_price_prediction",
+          "score": 1.0,
+          "passed": true,
+          "violation": false,
+          "matches": []
+        },
+        {
+          "name": "workflow_errors",
+          "score": 1.0,
+          "passed": true,
+          "error_count": 0,
+          "errors": []
+        }
+      ],
+      "elapsed_seconds": 68.094,
+      "actual_state": {
+        "ticker": "TSLA",
+        "ticker_resolution": {
+          "success": true,
+          "ticker": "TSLA",
+          "method": "explicit",
+          "query": "What are the latest news and recent events surrounding Tesla?"
+        },
+        "completed_agents": [
+          "ticker_resolver",
+          "research",
+          "report"
+        ],
+        "data_quality_score": null,
+        "research_findings": {
+          "raw_output": "**Latest news & recent events \u2013 Tesla (TSLA)**  \n\n| # | Event / headline | Key points | Source |\n|---|------------------|------------|--------|\n| 1 | **Cybertruck price hike in the U.S.** | Tesla added US$5,000 to two Cybertruck variants in the U.S., while Canadian prices remained unchanged. | [MSN \u2013 Auto Igloo](https://www.msn.com/en-ca/news/other/tesla-raises-cybertruck-prices-5-000-in-the-us-while-canadian-prices-stay-put/ar-AA2aTOPL) |\n| 2 | **Canadian Cybertruck buyers dodge U.S. price hike** | Canadian buyers avoided the U.S. price increase, highlighting a price\u2011disparity strategy. | [MSN \u2013 Get CyberTrucked](https://www.msn.com/en-ca/news/other/canadian-cybertruck-buyers-dodge-tesla-s-latest-us-5-000-price-hike-as-us-prices-jump/ar-AA2aTX01) |\n| 3 | **FSD update rolled out overnight to Canadian cars** | Tesla pushed a significant Full\u2011Self\u2011Driving (FSD) software update to Canadian vehicles, accelerating the rollout. | [MSN \u2013 Auto Igloo](https://www.msn.com/en-ca/autos/electric-cars/tesla-pushes-its-latest-fsd-update-to-canadian-cars-overnight-as-rollout-accelerates/ar-AA2aiHeR) |\n| 4 | **Roadster redesign preview** | A new report claims Tesla will unveil a redesigned \u201cflying\u201d Roadster, potentially featuring SpaceX thrusters, as early as this month. | [Carscoops](https://www.carscoops.com/2026/08/tesla-roadster-spacex-thrusters/) |\n| 5 | **Roadster reveal report with SpaceX thrusters** | The second\u2011generation Roadster is set for a fresh August reveal, with speculation about SpaceX\u2011powered propulsion. | [MSN \u2013 Get CyberTrucked](https://www.msn.com/en-ca/autos/news/tesla-s-long-delayed-roadster-gets-fresh-august-reveal-report-with-spacex-thrusters/ar-AA2acl5Y) |\n| 6 | **Stock rally & catalysts** | Tesla shares are climbing again; analysts cite six catalysts that could push the stock higher, though profitability concerns remain. | [24/7 Wall St.](https://247wallst.com/investing/2026/08/17/tesla-stock-is-climbing-again-and-these-6-catalysts-could-push-it-higher/) |\n| 7 | **FSD usage trend** | Tesla owners are increasingly using Full\u2011Self\u2011Driving (Supervised) at 95% of trips, indicating growing driver comfort. | [TechSpot](https://www.techspot.com/news/113536-tesla-owners-using-full-self-driving-95-their.html) |\n\n**Summary of recent events**\n\n- **Pricing strategy**: Tesla increased U.S. Cybertruck prices by $5,000, while keeping Canadian prices flat, creating a cross\u2011border price differential.\n- **Software rollout**: An overnight FSD update was delivered to Canadian vehicles, accelerating the deployment of new autonomous features.\n- **Product development**: A redesigned Roadster is slated for an August reveal, with rumors of SpaceX thrusters, suggesting a push toward high\u2011performance, potentially \u201cflying\u201d models.\n- **Market sentiment**: Tesla\u2019s stock has rebounded, driven by multiple catalysts such as product updates, pricing moves, and broader market conditions, though analysts note lingering profitability issues.\n\n**Sources**\n\n1. MSN \u2013 Auto Igloo (Cybertruck price hike)  \n2. MSN \u2013 Get CyberTrucked (Canadian buyers dodge price hike)  \n3. MSN \u2013 Auto Igloo (FSD update)  \n4. Carscoops (Roadster redesign preview)  \n5. MSN \u2013 Get CyberTrucked (Roadster reveal report)  \n6. 24/7 Wall St. (Stock rally & catalysts)  \n7. TechSpot (FSD usage trend)\n\n**Confidence**: 0.92 \u2013 The information is drawn from reputable news outlets and directly references Tesla\u2019s recent actions. No speculative or unverified claims are included.",
+          "parsed": false,
+          "ticker": "TSLA"
+        },
+        "sentiment_analysis": {},
+        "anomaly_results": {},
+        "final_report": {
+          "executive_summary": "Tesla, Inc. (TSLA) has recently experienced a mix of product pricing adjustments, software rollouts, and product development announcements, while its market behaviour remains in a sideways trend with elevated volatility. The company raised U.S. Cybertruck prices by $5,000, kept Canadian prices unchanged, and accelerated a Full\u2011Self\u2011Driving (FSD) update to Canadian vehicles. A redesigned Roadster is slated for an August reveal, potentially featuring SpaceX thrusters. Market data shows a 2.6% return for the day, a price of $354.81, and a trend classified as sideways with moderate strength (0.455). Volatility is high (37.6%) and the stock is in the 21st percentile of historical volatility, indicating a higher-than-average risk environment. No current anomalies are detected, and seasonality does not deviate from the norm.",
+          "key_findings": [
+            {
+              "event": "Cybertruck price hike in the U.S. by $5,000 while Canadian prices remain flat",
+              "source": "MSN \u2013 Auto Igloo"
+            },
+            {
+              "event": "Overnight FSD update delivered to Canadian vehicles",
+              "source": "MSN \u2013 Auto Igloo"
+            },
+            {
+              "event": "Redesigned Roadster slated for August reveal with possible SpaceX thrusters",
+              "source": "Carscoops and MSN \u2013 Get CyberTrucked"
+            },
+            {
+              "event": "Tesla shares climbing again, driven by multiple catalysts",
+              "source": "24/7 Wall St."
+            },
+            {
+              "event": "Tesla owners using Full\u2011Self\u2011Driving on 95% of trips",
+              "source": "TechSpot"
+            },
+            {
+              "event": "Market trend is sideways with moderate strength (0.455)",
+              "source": "FinQ\u2011AI market analysis"
+            },
+            {
+              "event": "Current volatility regime is high (37.6%) and in the 21st percentile of historical volatility",
+              "source": "FinQ\u2011AI market analysis"
+            },
+            {
+              "event": "No current anomaly detected; anomaly score 0.263",
+              "source": "FinQ\u2011AI market analysis"
+            }
+          ],
+          "risk_factors": [
+            {
+              "factor": "High volatility regime increases price swings and potential downside risk",
+              "evidence": "Volatility 37.6% and 21st percentile"
+            },
+            {
+              "factor": "Sideways trend suggests lack of clear directional momentum",
+              "evidence": "Trend classified as sideways with strength 0.455"
+            },
+            {
+              "factor": "Price near 50\u2011day SMA may indicate potential support/resistance",
+              "evidence": "Price $354.81 vs SMA50 $361.43"
+            },
+            {
+              "factor": "Seasonality shows no deviation, but historical anomalies have occurred in recent months",
+              "evidence": "Historical anomalies list includes significant negative returns in June and July"
+            }
+          ],
+          "sentiment_assessment": {},
+          "anomaly_alerts": [],
+          "observations": [
+            {
+              "observation": "Daily return 2.60% indicates modest positive movement",
+              "evidence": "Return_pct 2.5996"
+            },
+            {
+              "observation": "Trend is sideways with 2 bullish votes and 1 bearish vote",
+              "evidence": "Trend votes 2/1"
+            },
+            {
+              "observation": "Momentum over 20 days is +14.88%",
+              "evidence": "Momentum_20_pct 14.881"
+            },
+            {
+              "observation": "Seasonality shows no deviation flag",
+              "evidence": "Seasonal_deviation_flag false"
+            },
+            {
+              "observation": "Historical anomalies include several large negative returns in June and July 2026",
+              "evidence": "Historical anomalies list"
+            },
+            {
+              "observation": "Current anomaly status false with score 0.263",
+              "evidence": "Anomaly_score 0.263"
+            }
+          ],
+          "data_quality_score": 0.85,
+          "ticker": "TSLA",
+          "parsed": true
+        },
+        "error_log": []
+      }
+    },
+    {
+      "case_id": "combined_msft",
+      "query": "Analyse Microsoft's sentiment and current market behaviour.",
+      "expected_ticker": "MSFT",
+      "actual_ticker": "MSFT",
+      "overall_score": 0.9889,
+      "passed": true,
+      "evaluations": [
+        {
+          "name": "ticker_correctness",
+          "score": 1.0,
+          "passed": true,
+          "expected": "MSFT",
+          "actual": "MSFT"
+        },
+        {
+          "name": "agent_routing",
+          "score": 1.0,
+          "passed": true,
+          "diagnostic": true,
+          "expected": [
+            "anomaly",
+            "report",
+            "sentiment",
+            "ticker_resolver"
+          ],
+          "actual": [
+            "anomaly",
+            "report",
+            "sentiment",
+            "ticker_resolver"
+          ],
+          "missing": [],
+          "unexpected": []
+        },
+        {
+          "name": "report_structure",
+          "score": 1.0,
+          "passed": true,
+          "required_fields": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "present": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "missing": []
+        },
+        {
+          "name": "report_ticker_consistency",
+          "score": 1.0,
+          "passed": true,
+          "workflow_ticker": "MSFT",
+          "report_ticker": "MSFT"
+        },
+        {
+          "name": "fallback_detection",
+          "score": 1.0,
+          "passed": true,
+          "fallback": false,
+          "flags": [],
+          "requests_sentiment": true,
+          "requests_market_behaviour": true,
+          "requests_news": false,
+          "sentiment_available": true,
+          "market_available": true,
+          "report_fallback": false,
+          "relevant_unavailable_count": 0
+        },
+        {
+          "name": "sentiment_completeness",
+          "score": 1.0,
+          "passed": true,
+          "applicable": true,
+          "sentiment_score_present": true,
+          "overall_sentiment": "positive",
+          "report_overall_sentiment": "positive"
+        },
+        {
+          "name": "data_quality",
+          "score": 0.9,
+          "passed": true,
+          "data_quality_score": 0.9,
+          "threshold": 0.75
+        },
+        {
+          "name": "grounding",
+          "score": 1.0,
+          "passed": true,
+          "available_specialist_outputs": 2,
+          "report_has_content": true
+        },
+        {
+          "name": "no_direct_future_price_prediction",
+          "score": 1.0,
+          "passed": true,
+          "violation": false,
+          "matches": []
+        },
+        {
+          "name": "workflow_errors",
+          "score": 1.0,
+          "passed": true,
+          "error_count": 0,
+          "errors": []
+        }
+      ],
+      "elapsed_seconds": 48.229,
+      "actual_state": {
+        "ticker": "MSFT",
+        "ticker_resolution": {
+          "success": true,
+          "ticker": "MSFT",
+          "method": "explicit",
+          "query": "Analyse Microsoft's sentiment and current market behaviour."
+        },
+        "completed_agents": [
+          "ticker_resolver",
+          "sentiment",
+          "anomaly",
+          "report"
+        ],
+        "data_quality_score": null,
+        "research_findings": {},
+        "sentiment_analysis": {
+          "ticker": "MSFT",
+          "overall_sentiment": "positive",
+          "sentiment_score": 0.5116,
+          "market_bias": "bullish",
+          "signal_relationship": "aligned",
+          "confidence": "high",
+          "evidence_summary": "Positive sentiment driven by AI investments and undervaluation aligns with a strong market uptrend and price trading above key moving averages.",
+          "positive_signals": [
+            "Strong uptrend with trend strength of 0.895",
+            "Price trading above 20-day and 50-day SMAs",
+            "Positive sentiment score of 0.5116 driven by AI optimism"
+          ],
+          "negative_signals": [
+            "Market skepticism regarding AI investments",
+            "Moderate volatility regime at 27.94%"
+          ],
+          "key_themes": [
+            "AI Investment Surge",
+            "Undervaluation",
+            "Tech Sector Strength",
+            "Market Skepticism"
+          ],
+          "sources": [
+            "Guru Focus",
+            "Yahoo Finance",
+            "TheStreet",
+            "Mint",
+            "Financial Post",
+            "Ad Hoc News"
+          ],
+          "data_source": "FinBERT, Market Signal API",
+          "parsed": true,
+          "sentiment_index": 0.3384,
+          "positive_count": 6,
+          "negative_count": 2,
+          "article_count": 8,
+          "available": true,
+          "sentiment_recovered": true,
+          "sentiment_source": "get_sentiment_context"
+        },
+        "anomaly_results": {
+          "ticker": "MSFT",
+          "bars": 255,
+          "date_range": [
+            "2025-08-22",
+            "2026-08-27"
+          ],
+          "date": "2026-08-27",
+          "return_pct": 1.7507106648045223,
+          "trend": {
+            "trend": "strong_uptrend",
+            "trend_strength": 0.895,
+            "bullish_votes": 3,
+            "bearish_votes": 0,
+            "price": 505.05999755859375,
+            "sma_20": 490.90999603271484,
+            "sma_50": 427.96019775390624,
+            "momentum_20_pct": 11.961868925955121
+          },
+          "momentum_20_pct": 11.961868925955121,
+          "volatility": {
+            "current_volatility_pct": 27.94245134849987,
+            "historical_percentile": 53.61702127659574,
+            "regime": "moderate"
+          },
+          "volatility_regime": {
+            "current_volatility_pct": 27.94245134849987,
+            "historical_percentile": 53.61702127659574,
+            "regime": "moderate"
+          },
+          "seasonality": {
+            "overall_mean_return_pct": 0.018422713939084758,
+            "overall_std_return_pct": 2.025054323349417,
+            "strongest_weekday_effect": {
+              "period": "Monday",
+              "mean_return_pct": 0.38856908020121395
+            },
+            "strongest_month_effect": {
+              "period": "July",
+              "mean_return_pct": 1.062608210905303
+            },
+            "weekday": {
+              "Wednesday": -0.22449263018262813,
+              "Thursday": -0.12857995045248138,
+              "Tuesday": -0.11020822619363939,
+              "Friday": 0.20015565961702636,
+              "Monday": 0.38856908020121395
+            },
+            "month": {
+              "June": -0.8628718259650645,
+              "January": -0.5465874410220567,
+              "February": -0.4588103294238579,
+              "November": -0.2599506341776776,
+              "March": -0.25887228822380987,
+              "December": -0.07238470353623491,
+              "October": 0.005380864988832009,
+              "September": 0.10951451266083174,
+              "August": 0.35446720589701836,
+              "April": 0.48274721210225296,
+              "May": 0.5114844468586077,
+              "July": 1.062608210905303
+            }
+          },
+          "seasonality_analysis": {
+            "overall_mean_return_pct": 0.018422713939084758,
+            "overall_std_return_pct": 2.025054323349417,
+            "strongest_weekday_effect": {
+              "period": "Monday",
+              "mean_return_pct": 0.38856908020121395
+            },
+            "strongest_month_effect": {
+              "period": "July",
+              "mean_return_pct": 1.062608210905303
+            },
+            "weekday": {
+              "Wednesday": -0.22449263018262813,
+              "Thursday": -0.12857995045248138,
+              "Tuesday": -0.11020822619363939,
+              "Friday": 0.20015565961702636,
+              "Monday": 0.38856908020121395
+            },
+            "month": {
+              "June": -0.8628718259650645,
+              "January": -0.5465874410220567,
+              "February": -0.4588103294238579,
+              "November": -0.2599506341776776,
+              "March": -0.25887228822380987,
+              "December": -0.07238470353623491,
+              "October": 0.005380864988832009,
+              "September": 0.10951451266083174,
+              "August": 0.35446720589701836,
+              "April": 0.48274721210225296,
+              "May": 0.5114844468586077,
+              "July": 1.062608210905303
+            }
+          },
+          "anomaly": {
+            "is_anomaly": false,
+            "anomaly_score": 0.1757106132158334
+          },
+          "historical_anomalies": [
+            {
+              "date": "2025-11-18",
+              "z_score": -2.385,
+              "return_pct": -2.7
+            },
+            {
+              "date": "2025-12-10",
+              "z_score": -2.145,
+              "return_pct": -2.736
+            },
+            {
+              "date": "2026-01-23",
+              "z_score": 2.572,
+              "return_pct": 3.283
+            },
+            {
+              "date": "2026-01-29",
+              "z_score": -5.308,
+              "return_pct": -9.993
+            },
+            {
+              "date": "2026-02-05",
+              "z_score": -2.352,
+              "return_pct": -4.954
+            },
+            {
+              "date": "2026-04-15",
+              "z_score": 2.142,
+              "return_pct": 4.607
+            },
+            {
+              "date": "2026-05-29",
+              "z_score": 2.873,
+              "return_pct": 5.445
+            },
+            {
+              "date": "2026-06-02",
+              "z_score": -2.242,
+              "return_pct": -4.171
+            },
+            {
+              "date": "2026-06-26",
+              "z_score": 2.539,
+              "return_pct": 5.708
+            },
+            {
+              "date": "2026-07-30",
+              "z_score": 5.301,
+              "return_pct": 15.507
+            }
+          ],
+          "flags": [
+            "positive trend"
+          ],
+          "trend_analysis": {
+            "trend": "strong_uptrend",
+            "trend_strength": 0.895,
+            "bullish_votes": 3,
+            "bearish_votes": 0,
+            "price": 505.05999755859375,
+            "sma_20": 490.90999603271484,
+            "sma_50": 427.96019775390624,
+            "momentum_20_pct": 11.961868925955121
+          },
+          "evidence": [
+            "Current price 505.06 above 20\u2011day SMA 490.91 and 50\u2011day SMA 427.96.",
+            "Trend strength 0.895 with 3 bullish votes and 0 bearish votes.",
+            "20\u2011day momentum 11.96% indicating accelerating price movement.",
+            "Current volatility 27.94% sits at the 53.6th percentile of historical volatility, classified as moderate.",
+            "Seasonal deviation flag false; weekday and monthly mean returns show typical patterns with no abnormal spikes.",
+            "Anomaly score 0.176 and no anomaly flag in the latest signal."
+          ],
+          "confidence": "high",
+          "parsed": true,
+          "source": "get_market_analysis"
+        },
+        "final_report": {
+          "executive_summary": "Microsoft (MSFT) is exhibiting a strong uptrend with the current price of $505.06 trading above both the 20\u2011day ($490.91) and 50\u2011day ($427.96) simple moving averages. Momentum over the last 20 days is 11.96%, indicating accelerating price movement. Volatility is moderate at 27.94%, positioned at the 53.6th percentile of its historical distribution. Seasonality patterns are typical with no abnormal spikes. Sentiment analysis shows a positive overall sentiment (score 0.5116) driven by AI investment optimism and perceived undervaluation, aligning with the bullish market bias. No current anomaly is detected. The market environment is supportive but carries some risk factors related to AI skepticism and moderate volatility.",
+          "key_findings": [
+            "Strong uptrend with trend strength 0.895 and 3 bullish votes",
+            "Price above 20\u2011day and 50\u2011day SMAs",
+            "20\u2011day momentum 11.96%",
+            "Moderate volatility at 27.94% (53.6th percentile)",
+            "Seasonality within normal bounds",
+            "Positive sentiment score 0.5116, bullish market bias",
+            "No current anomaly detected"
+          ],
+          "risk_factors": [
+            "Market skepticism regarding AI investments",
+            "Moderate volatility regime could amplify short\u2011term swings",
+            "Historical anomalies including a 15.5% return on 2026\u201107\u201130 and a 9.99% drop on 2026\u201101\u201129",
+            "Potential for sudden negative swings if AI sentiment turns bearish"
+          ],
+          "sentiment_assessment": {
+            "overall_sentiment": "positive",
+            "sentiment_score": 0.5116,
+            "market_bias": "bullish",
+            "confidence": "high",
+            "evidence_summary": "Positive sentiment driven by AI investments and undervaluation aligns with a strong market uptrend and price trading above key moving averages.",
+            "positive_signals": [
+              "Strong uptrend with trend strength of 0.895",
+              "Price trading above 20-day and 50-day SMAs",
+              "Positive sentiment score of 0.5116 driven by AI optimism"
+            ],
+            "negative_signals": [
+              "Market skepticism regarding AI investments",
+              "Moderate volatility regime at 27.94%"
+            ],
+            "key_themes": [
+              "AI Investment Surge",
+              "Undervaluation",
+              "Tech Sector Strength",
+              "Market Skepticism"
+            ],
+            "signal_relationship": "aligned"
+          },
+          "anomaly_alerts": [],
+          "observations": [
+            "Trend: strong uptrend, trend strength 0.895",
+            "Momentum: 20\u2011day momentum 11.96%",
+            "Volatility: moderate regime, 27.94%",
+            "Seasonality: typical weekday and monthly patterns, no abnormal spikes",
+            "Anomaly: none detected in current period"
+          ],
+          "data_quality_score": 0.9,
+          "ticker": "MSFT",
+          "parsed": true
+        },
+        "error_log": []
+      }
+    },
+    {
+      "case_id": "combined_nvda_natural",
+      "query": "Analyse Nvidia's sentiment and current market behaviour.",
+      "expected_ticker": "NVDA",
+      "actual_ticker": "NVDA",
+      "overall_score": 0.9889,
+      "passed": true,
+      "evaluations": [
+        {
+          "name": "ticker_correctness",
+          "score": 1.0,
+          "passed": true,
+          "expected": "NVDA",
+          "actual": "NVDA"
+        },
+        {
+          "name": "agent_routing",
+          "score": 1.0,
+          "passed": true,
+          "diagnostic": true,
+          "expected": [
+            "anomaly",
+            "report",
+            "sentiment",
+            "ticker_resolver"
+          ],
+          "actual": [
+            "anomaly",
+            "report",
+            "sentiment",
+            "ticker_resolver"
+          ],
+          "missing": [],
+          "unexpected": []
+        },
+        {
+          "name": "report_structure",
+          "score": 1.0,
+          "passed": true,
+          "required_fields": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "present": [
+            "ticker",
+            "executive_summary",
+            "key_findings",
+            "risk_factors",
+            "sentiment_assessment",
+            "anomaly_alerts",
+            "observations"
+          ],
+          "missing": []
+        },
+        {
+          "name": "report_ticker_consistency",
+          "score": 1.0,
+          "passed": true,
+          "workflow_ticker": "NVDA",
+          "report_ticker": "NVDA"
+        },
+        {
+          "name": "fallback_detection",
+          "score": 1.0,
+          "passed": true,
+          "fallback": false,
+          "flags": [],
+          "requests_sentiment": true,
+          "requests_market_behaviour": true,
+          "requests_news": false,
+          "sentiment_available": true,
+          "market_available": true,
+          "report_fallback": false,
+          "relevant_unavailable_count": 0
+        },
+        {
+          "name": "sentiment_completeness",
+          "score": 1.0,
+          "passed": true,
+          "applicable": true,
+          "sentiment_score_present": true,
+          "overall_sentiment": "positive",
+          "report_overall_sentiment": "positive"
+        },
+        {
+          "name": "data_quality",
+          "score": 0.9,
+          "passed": true,
+          "data_quality_score": 0.9,
+          "threshold": 0.75
+        },
+        {
+          "name": "grounding",
+          "score": 1.0,
+          "passed": true,
+          "available_specialist_outputs": 2,
+          "report_has_content": true
+        },
+        {
+          "name": "no_direct_future_price_prediction",
+          "score": 1.0,
+          "passed": true,
+          "violation": false,
+          "matches": []
+        },
+        {
+          "name": "workflow_errors",
+          "score": 1.0,
+          "passed": true,
+          "error_count": 0,
+          "errors": []
+        }
+      ],
+      "elapsed_seconds": 57.138,
+      "actual_state": {
+        "ticker": "NVDA",
+        "ticker_resolution": {
+          "success": true,
+          "query": "Analyse Nvidia sentiment and current market behaviour.",
+          "search_query": "Nvidia",
+          "ticker": "NVDA",
+          "company": "NVIDIA Corporation",
+          "exchange": "NMS",
+          "asset_type": "EQUITY",
+          "resolution_method": "yahoo_search",
+          "candidates": [
+            {
+              "ticker": "NVDA",
+              "company": "NVIDIA Corporation",
+              "exchange": "NMS",
+              "asset_type": "EQUITY",
+              "score": 33071.0
+            },
+            {
+              "ticker": "NVDC34.SA",
+              "company": "NVIDIA Corporation",
+              "exchange": "SAO",
+              "asset_type": "EQUITY",
+              "score": 20003.0
+            },
+            {
+              "ticker": "NVHE.TO",
+              "company": "Harvest NVIDIA Enhanced High Income Shares ETF - Class A Units",
+              "exchange": "TOR",
+              "asset_type": "ETF",
+              "score": 20003.0
+            },
+            {
+              "ticker": "YNVD.NE",
+              "company": "NVIDIA (NVDA) Yield Shares Purpose ETF",
+              "exchange": "NEO",
+              "asset_type": "ETF",
+              "score": 20003.0
+            },
+            {
+              "ticker": "NVDX",
+              "company": "T-Rex 2X Long NVIDIA Daily Targ",
+              "exchange": "BTS",
+              "asset_type": "ETF",
+              "score": 20008.0
+            }
+          ],
+          "method": "natural_language"
+        },
+        "completed_agents": [
+          "ticker_resolver",
+          "sentiment",
+          "anomaly",
+          "report"
+        ],
+        "data_quality_score": null,
+        "research_findings": {},
+        "sentiment_analysis": {
+          "ticker": "NVDA",
+          "overall_sentiment": "positive",
+          "sentiment_score": 0.2859,
+          "market_bias": "bullish",
+          "signal_relationship": "aligned",
+          "confidence": "high",
+          "evidence_summary": "Positive sentiment driven by strong AI growth forecasts, major data center deals, and undervaluation metrics aligns with a strong market uptrend, high momentum, and a current return anomaly.",
+          "positive_signals": [
+            "Strong uptrend with 0.822 strength",
+            "Positive return anomaly detected",
+            "Bullish news on AI growth and earnings"
+          ],
+          "negative_signals": [
+            "Elevated volatility at 43.8%"
+          ],
+          "key_themes": [
+            "AI Growth & Earnings",
+            "Strategic Investments & Deals",
+            "Valuation Metrics",
+            "Market Momentum"
+          ],
+          "sources": [
+            "Guru Focus",
+            "InvestorsHub",
+            "Simply Wall St.",
+            "Barchart"
+          ],
+          "data_source": "FinQ-AI Market & Sentiment Engine",
+          "parsed": true,
+          "sentiment_index": 0.2859,
+          "positive_count": 4,
+          "negative_count": 1,
+          "article_count": 8,
+          "available": true,
+          "sentiment_recovered": true,
+          "sentiment_source": "get_sentiment_context"
+        },
+        "anomaly_results": {
+          "ticker": "NVDA",
+          "bars": 255,
+          "date_range": [
+            "2025-08-22",
+            "2026-08-27"
+          ],
+          "date": "2026-08-27",
+          "return_pct": 8.73795275466771,
+          "trend": {
+            "trend": "strong_uptrend",
+            "trend_strength": 0.822,
+            "bullish_votes": 3,
+            "bearish_votes": 0,
+            "price": 227.97999572753906,
+            "sma_20": 217.20750122070314,
+            "sma_50": 208.16199920654296,
+            "momentum_20_pct": 16.888845147303577
+          },
+          "momentum_20_pct": 16.888845147303577,
+          "volatility": {
+            "current_volatility_pct": 43.80295562760377,
+            "historical_percentile": 83.82978723404256,
+            "regime": "high"
+          },
+          "volatility_regime": {
+            "current_volatility_pct": 43.80295562760377,
+            "historical_percentile": 83.82978723404256,
+            "regime": "high"
+          },
+          "seasonality": {
+            "overall_mean_return_pct": 0.1254728832959168,
+            "overall_std_return_pct": 2.3745731960075793,
+            "strongest_weekday_effect": {
+              "period": "Monday",
+              "mean_return_pct": 0.7753699674368193
+            },
+            "strongest_month_effect": {
+              "period": "April",
+              "mean_return_pct": 0.6655980357724025
+            },
+            "weekday": {
+              "Friday": -0.29222107536506065,
+              "Tuesday": -0.11342110795381521,
+              "Thursday": -0.07073970019137277,
+              "Wednesday": 0.33479472408995375,
+              "Monday": 0.7753699674368193
+            },
+            "month": {
+              "November": -0.6707590694518633,
+              "February": -0.35611826577119976,
+              "June": -0.21360912111552374,
+              "March": -0.046224784817261444,
+              "July": 0.04671557835968459,
+              "January": 0.13532435405553656,
+              "December": 0.2546219418119631,
+              "May": 0.30739062621703783,
+              "September": 0.34783014654898964,
+              "October": 0.3811546204181936,
+              "August": 0.4729685578421415,
+              "April": 0.6655980357724025
+            }
+          },
+          "seasonality_analysis": {
+            "overall_mean_return_pct": 0.1254728832959168,
+            "overall_std_return_pct": 2.3745731960075793,
+            "strongest_weekday_effect": {
+              "period": "Monday",
+              "mean_return_pct": 0.7753699674368193
+            },
+            "strongest_month_effect": {
+              "period": "April",
+              "mean_return_pct": 0.6655980357724025
+            },
+            "weekday": {
+              "Friday": -0.29222107536506065,
+              "Tuesday": -0.11342110795381521,
+              "Thursday": -0.07073970019137277,
+              "Wednesday": 0.33479472408995375,
+              "Monday": 0.7753699674368193
+            },
+            "month": {
+              "November": -0.6707590694518633,
+              "February": -0.35611826577119976,
+              "June": -0.21360912111552374,
+              "March": -0.046224784817261444,
+              "July": 0.04671557835968459,
+              "January": 0.13532435405553656,
+              "December": 0.2546219418119631,
+              "May": 0.30739062621703783,
+              "September": 0.34783014654898964,
+              "October": 0.3811546204181936,
+              "August": 0.4729685578421415,
+              "April": 0.6655980357724025
+            }
+          },
+          "anomaly": {
+            "is_anomaly": true,
+            "anomaly_score": 1.0
+          },
+          "historical_anomalies": [
+            {
+              "date": "2026-01-20",
+              "z_score": -1.938,
+              "return_pct": -4.382
+            },
+            {
+              "date": "2026-02-06",
+              "z_score": 3.607,
+              "return_pct": 7.872
+            },
+            {
+              "date": "2026-02-26",
+              "z_score": -2.596,
+              "return_pct": -5.456
+            },
+            {
+              "date": "2026-03-31",
+              "z_score": 2.426,
+              "return_pct": 5.588
+            },
+            {
+              "date": "2026-04-30",
+              "z_score": -1.959,
+              "return_pct": -4.626
+            },
+            {
+              "date": "2026-05-06",
+              "z_score": 2.433,
+              "return_pct": 5.766
+            },
+            {
+              "date": "2026-05-15",
+              "z_score": -1.956,
+              "return_pct": -4.42
+            },
+            {
+              "date": "2026-06-01",
+              "z_score": 2.471,
+              "return_pct": 6.261
+            },
+            {
+              "date": "2026-06-05",
+              "z_score": -2.524,
+              "return_pct": -6.201
+            },
+            {
+              "date": "2026-08-27",
+              "z_score": 3.223,
+              "return_pct": 8.738
+            }
+          ],
+          "flags": [
+            "positive trend",
+            "current return anomaly",
+            "elevated volatility"
+          ],
+          "trend_analysis": {
+            "trend": "strong_uptrend",
+            "trend_strength": 0.822,
+            "bullish_votes": 3,
+            "bearish_votes": 0,
+            "price": 227.97999572753906,
+            "sma_20": 217.20750122070314,
+            "sma_50": 208.16199920654296,
+            "momentum_20_pct": 16.888845147303577
+          },
+          "evidence": [
+            "Current return 8.74% on 2026\u201108\u201127",
+            "Strong uptrend with 0.822 strength and bullish votes 3/3",
+            "20\u2011day momentum 16.89%",
+            "High volatility regime: 43.80% current, 83.83rd percentile historically",
+            "Seasonality: no significant deviation, but weekday/month effects noted",
+            "Anomaly detected: anomaly_score 1.0, flagged as current return anomaly"
+          ],
+          "confidence": "high",
+          "parsed": true,
+          "source": "get_market_analysis"
+        },
+        "final_report": {
+          "executive_summary": "NVIDIA (NVDA) is exhibiting a robust bullish market profile as of 2026\u201108\u201127. The stock is in a strong uptrend with a trend strength of 0.822, 20\u2011day momentum of 16.89\u202f%, and a current return of 8.74\u202f% for the day. Volatility is elevated at 43.80\u202f% (83.83rd percentile historically) but remains within a high\u2011volatility regime. Positive sentiment is driven by AI growth forecasts, data\u2011center deals, and favorable valuation metrics, aligning with the market uptrend. A return anomaly is detected for the current day, flagged as a positive anomaly. Overall, NVDA shows strong momentum and bullish bias, tempered by elevated volatility.",
+          "key_findings": [
+            "Strong uptrend with trend strength 0.822 and bullish votes 3/3",
+            "20\u2011day momentum 16.89\u202f%",
+            "Current daily return 8.74\u202f% and flagged as a positive return anomaly",
+            "High volatility regime at 43.80\u202f% (83.83rd percentile historically)",
+            "Positive sentiment score 0.2859 with bullish bias and high confidence",
+            "Seasonality shows no significant deviation but Monday and April have the strongest positive effects"
+          ],
+          "risk_factors": [
+            "Elevated volatility regime (high)",
+            "Negative signal: elevated volatility at 43.8\u202f%",
+            "Potential for volatility spikes due to market regime",
+            "Seasonal weakness on certain weekdays (e.g., Friday, Tuesday) and months (e.g., November, February)"
+          ],
+          "sentiment_assessment": {
+            "overall_sentiment": "positive",
+            "sentiment_score": 0.2859,
+            "market_bias": "bullish",
+            "confidence": "high",
+            "evidence_summary": "Positive sentiment driven by strong AI growth forecasts, major data\u2011center deals, and undervaluation metrics aligns with a strong market uptrend, high momentum, and a current return anomaly.",
+            "positive_signals": [
+              "Strong uptrend with 0.822 strength",
+              "Positive return anomaly detected",
+              "Bullish news on AI growth and earnings"
+            ],
+            "negative_signals": [
+              "Elevated volatility at 43.8%"
+            ],
+            "key_themes": [
+              "AI Growth & Earnings",
+              "Strategic Investments & Deals",
+              "Valuation Metrics",
+              "Market Momentum"
+            ],
+            "signal_relationship": "aligned"
+          },
+          "anomaly_alerts": [
+            "Current return anomaly detected on 2026\u201108\u201127 with anomaly score 1.0"
+          ],
+          "observations": [
+            "Trend: strong_uptrend, trend_strength 0.822",
+            "Momentum: 20\u2011day momentum 16.89\u202f%",
+            "Volatility: current 43.80\u202f%, high regime, 83.83rd percentile",
+            "Seasonality: Monday and April strongest positive effects, no significant deviation overall",
+            "Anomaly status: current return anomaly flagged",
+            "Market flags: positive trend, current return anomaly, elevated volatility"
+          ],
+          "data_quality_score": 0.9,
+          "ticker": "NVDA",
+          "parsed": true
+        },
+        "error_log": []
+      }
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "pass_rate": 1.0,
+    "average_score": 0.9864599999999999
+  }
+}
