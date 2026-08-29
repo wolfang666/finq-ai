@@ -7,7 +7,7 @@ web news search, Yahoo Finance market signals, and FinBERT sentiment.
 
 import json
 import logging
-
+import re
 from langchain_core.tools import tool
 
 logger = logging.getLogger("finqai.tools")
@@ -34,778 +34,379 @@ except Exception as exc:  # pragma: no cover - defensive optional dependency pat
     _scan_market = None
 
 
-def _resolve_ticker(query: str) -> dict:
+def _normalise_company_query(query: str) -> str:
+    """Normalise a company/security phrase for deterministic matching."""
+    query = (query or "").strip().lower()
+    query = re.sub(r"[’']", "", query)
+    query = re.sub(r"[^a-z0-9.\-\s]", " ", query)
+    query = re.sub(r"\s+", " ", query).strip()
+    return query
+
+
+# High-confidence aliases. DDGS remains the fallback for unknown companies.
+_COMPANY_ALIASES = {
+    "nvidia": "NVDA",
+    "nvidia corporation": "NVDA",
+    "nvidia corp": "NVDA",
+    "apple": "AAPL",
+    "apple inc": "AAPL",
+    "apple incorporated": "AAPL",
+    "tesla": "TSLA",
+    "tesla motors": "TSLA",
+    "tesla inc": "TSLA",
+    "microsoft": "MSFT",
+    "microsoft corporation": "MSFT",
+    "microsoft corp": "MSFT",
+}
+
+
+def _is_explicit_ticker(value: str) -> bool:
+    """Only uppercase tokens are treated as explicit ticker symbols."""
+    return bool(
+        re.fullmatch(
+            r"[A-Z0-9]{1,15}(?:[.-][A-Z0-9]{1,6})?",
+            value.strip(),
+        )
+    )
+
+
+def _resolve_tickers(query: str) -> dict:
     """
-    Resolve a natural-language company/security query to a
-    canonical Yahoo Finance ticker.
+    Resolve one or more securities from a natural-language query.
 
-    Examples
-    --------
-    "Nvidia"
-        -> NVDA
+    Resolution order:
+      1. Explicit uppercase ticker symbols, preserving query order.
+      2. Deterministic company aliases, preserving query order.
+      3. DDGS discovery only for genuinely unresolved text.
 
-    "Analyse Nvidia current market behaviour"
-        -> NVDA
-
-    "What is Tesla volatility?"
-        -> TSLA
-
-    "Analyse Apple's sentiment"
-        -> AAPL
-
-    "NVDA"
-        -> NVDA
-
-    No hardcoded company-to-ticker mapping is used.
+    No yfinance Search/validation is performed here.
     """
-
-    import re
-    import yfinance as yf
-
-    # =========================================================================
-    # Original query
-    # =========================================================================
-
-    original_query = (
-        query or ""
-    ).strip()
+    original_query = (query or "").strip()
 
     if not original_query:
         return {
             "success": False,
             "query": original_query,
+            "tickers": [],
+            "resolutions": [],
             "error": "Empty query.",
         }
 
-    # =========================================================================
-    # 1. Clean natural-language query
-    # =========================================================================
+    ignored = {
+        "THE", "AND", "OR", "WITH", "FROM", "THIS", "THAT",
+        "WHAT", "LATEST", "NEWS", "MARKET", "STOCK", "STOCKS",
+        "SHARE", "SHARES", "CURRENT", "ANALYSE", "ANALYZE",
+        "SENTIMENT", "TREND", "PRICE", "RISK", "API", "HTTP",
+        "HTTPS", "JSON", "URL",
+    }
 
-    search_query = original_query
-    # Normalize English possessives.
-    # Handles:
-    #   Nvidia's  -> Nvidia
-    #   Apple's   -> Apple
-    #   Tesla’s   -> Tesla
-    search_query = re.sub(
-        r"(?i)([A-Za-z0-9.-]+)[’']s\b",
-        r"\1",
-        search_query,
-    )
-    # Remove common command/question prefixes.
-    search_query = re.sub(
-        r"\b(include|including|"
-        r"cover|covering|"
-        r"with|about|of|for|"
-        r"and|or|"
-        r"please|the|its|it|"
-        r"do\s+not|don't|dont|"
-        r"predict|prediction|"
-         r"future|forecast)\b",
-        " ",
-        search_query,
-        flags=re.IGNORECASE,
+    # ------------------------------------------------------------------
+    # 1. Explicit uppercase ticker symbols.
+    # ------------------------------------------------------------------
+    explicit_matches = list(
+        re.finditer(
+            r"(?<![A-Za-z0-9])[A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?(?![A-Za-z0-9])",
+            original_query,
+        )
     )
 
-    # =========================================================================
-    # 2. Remove analytical words
-    # =========================================================================
-
-    analysis_words = [
-        "current",
-        "currently",
-        "latest",
-        "recent",
-        "market",
-        "behaviour",
-        "behavior",
-        "analysis",
-        "analyse",
-        "analyze",
-        "volatility",
-        "sentiment",
-        "trend",
-        "momentum",
-        "price",
-        "performance",
-        "seasonality",
-        "anomaly",
-        "anomalies",
-        "risk",
-        "risks",
-        "stock",
-        "stocks",
-        "share",
-        "shares",
-        "today",
-        "now",
-    ]
-
-    for word in analysis_words:
-
-        search_query = re.sub(
-            rf"\b{re.escape(word)}\b",
-            " ",
-            search_query,
-            flags=re.IGNORECASE,
-        )
-
-    # =========================================================================
-    # 3. Remove request words
-    # =========================================================================
-
-    search_query = re.sub(
-        r"\b(include|including|"
-        r"cover|covering|"
-        r"with|about|of|for|"
-        r"please|the|its|it|"
-        r"do\s+not|don't|dont|"
-        r"predict|prediction|"
-        r"future|forecast)\b",
-        " ",
-        search_query,
-        flags=re.IGNORECASE,
-    )
-
-    # =========================================================================
-    # 4. Remove punctuation and normalize whitespace
-    # =========================================================================
-
-    search_query = re.sub(
-        r"[?!.,;:()\[\]{}]+",
-        " ",
-        search_query,
-    )
-
-    search_query = re.sub(
-        r"\s+",
-        " ",
-        search_query,
-    ).strip()
-
-    if not search_query:
-        search_query = original_query
-
-    logger.info(
-        "Ticker resolver cleaned query: %r -> %r",
-        original_query,
-        search_query,
-    )
-
-    # =========================================================================
-    # 5. Ticker pattern
-    # =========================================================================
-
-    ticker_pattern = (
-        r"^[A-Za-z0-9]{1,15}"
-        r"(?:[.-][A-Za-z0-9]{1,6})?$"
-    )
-
-    # =========================================================================
-    # 6. Direct ticker validation
+    # ------------------------------------------------------------------
+    # 2. Known company aliases.
     #
-    # IMPORTANT:
-    #
-    # Do NOT assume:
-    #
-    #     Tesla -> TESLA
-    #
-    # Instead, Yahoo Finance must confirm that the exact symbol exists.
-    # =========================================================================
-
-    if re.fullmatch(
-        ticker_pattern,
-        search_query,
-    ):
-
-        candidate = (
-            search_query
-            .upper()
-            .strip()
-        )
-
-        try:
-
-            direct_search = yf.Search(
-                candidate,
-                max_results=10,
-            )
-
-            direct_quotes = (
-                getattr(
-                    direct_search,
-                    "quotes",
-                    None,
-                )
-                or []
-            )
-
-            exact_matches = []
-
-            for quote in direct_quotes:
-
-                quote_symbol = str(
-                    quote.get(
-                        "symbol",
-                        "",
-                    )
-                ).strip().upper()
-
-                if quote_symbol == candidate:
-
-                    exact_matches.append(
-                        quote
-                    )
-
-            if exact_matches:
-
-                quote = exact_matches[0]
-
-                quote_type = str(
-                    quote.get(
-                        "quoteType",
-                        "",
-                    )
-                ).upper()
-
-                company_name = (
-                    quote.get(
-                        "longname"
-                    )
-                    or quote.get(
-                        "shortname"
-                    )
-                    or ""
-                )
-
-                exchange = (
-                    quote.get(
-                        "exchange"
-                    )
-                    or quote.get(
-                        "exchDisp"
-                    )
-                    or ""
-                )
-
-                return {
-                    "success": True,
-                    "query": original_query,
-                    "search_query": search_query,
-                    "ticker": candidate,
-                    "company": str(
-                        company_name
-                    ),
-                    "exchange": str(
-                        exchange
-                    ),
-                    "asset_type": (
-                        quote_type.lower()
-                        if quote_type
-                        else "equity"
-                    ),
-                    "resolution_method":
-                        "direct_ticker",
-                }
-
-        except Exception as exc:
-
-            logger.debug(
-                "Direct ticker validation failed: %s",
-                exc,
-            )
-
-    # =========================================================================
-    # 7. Search Yahoo Finance
-    # =========================================================================
-
-    try:
-
-        search = yf.Search(
-            search_query,
-            max_results=10,
-        )
-
-        quotes = (
-            getattr(
-                search,
-                "quotes",
-                None,
-            )
-            or []
-        )
-
-    except Exception as exc:
-
-        logger.exception(
-            "Yahoo Finance search failed."
-        )
-
-        return {
-            "success": False,
-            "query": original_query,
-            "search_query": search_query,
-            "error": str(exc),
-        }
-
-    # =========================================================================
-    # 8. Fallback search
-    #
-    # If the cleaned query is still too complicated, progressively
-    # shorten it.
-    # =========================================================================
-
-    if not quotes:
-
-        words = search_query.split()
-
-        for end in range(
-            len(words),
-            0,
-            -1,
-        ):
-
-            candidate_query = (
-                " ".join(
-                    words[:end]
-                )
-                .strip()
-            )
-
-            if not candidate_query:
-                continue
-
-            try:
-
-                fallback_search = yf.Search(
-                    candidate_query,
-                    max_results=10,
-                )
-
-                fallback_quotes = (
-                    getattr(
-                        fallback_search,
-                        "quotes",
-                        None,
-                    )
-                    or []
-                )
-
-                if fallback_quotes:
-
-                    quotes = fallback_quotes
-
-                    search_query = (
-                        candidate_query
-                    )
-
-                    break
-
-            except Exception:
-
-                continue
-
-    # =========================================================================
-    # 9. No results
-    # =========================================================================
-
-    if not quotes:
-
-        return {
-            "success": False,
-            "query": original_query,
-            "search_query": search_query,
-            "error": (
-                "No matching security found."
-            ),
-        }
-
-    # =========================================================================
-    # 10. Build candidates
-    # =========================================================================
-
-    candidates = []
-
-    for quote in quotes:
-
-        symbol = quote.get(
-            "symbol"
-        )
-
-        if not symbol:
-            continue
-
-        symbol = str(
-            symbol
-        ).strip().upper()
-
-        # Reject malformed symbols.
-        if not re.fullmatch(
-            ticker_pattern,
-            symbol,
-        ):
-            continue
-
-        quote_type = str(
-            quote.get(
-                "quoteType",
-                "",
-            )
-        ).upper()
-
-        company_name = (
-            quote.get(
-                "longname"
-            )
-            or quote.get(
-                "shortname"
-            )
-            or ""
-        )
-
-        exchange = (
-            quote.get(
-                "exchange"
-            )
-            or quote.get(
-                "exchDisp"
-            )
-            or ""
-        )
-
-        score = quote.get(
-            "score",
-            0,
-        )
-
-        try:
-            score = float(score)
-        except Exception:
-            score = 0.0
-
-        candidates.append(
-            {
-                "ticker": symbol,
-                "company": str(
-                    company_name
-                ),
-                "exchange": str(
-                    exchange
-                ),
-                "asset_type": quote_type,
-                "score": score,
-            }
-        )
-
-    # =========================================================================
-    # 11. No valid candidates
-    # =========================================================================
-
-    if not candidates:
-
-        return {
-            "success": False,
-            "query": original_query,
-            "search_query": search_query,
-            "error": (
-                "Yahoo Finance returned "
-                "no valid ticker."
-            ),
-        }
-
-    # =========================================================================
-    # 12. Candidate ranking
-    #
-    # This is the important part.
-    #
-    # For:
-    #
-    #     Tesla
-    #
-    # Yahoo can return:
-    #
-    #     TSLA       Tesla, Inc.                   NASDAQ   EQUITY
-    #     TL0.F      Tesla Inc.                   FRA      EQUITY
-    #     TSLA.WA    Tesla, Inc.                   WSE      EQUITY
-    #     TSLZ       T-Rex 2X Inverse Tesla ETF    BTS      ETF
-    #
-    # We want TSLA.
-    # =========================================================================
-
-    query_lower = (
-        search_query
-        .lower()
-        .strip()
-    )
-
-    # Extract meaningful words from the search query.
-    query_words = [
-        word.lower()
-        for word in re.findall(
-            r"[a-zA-Z]+",
-            search_query,
-        )
-        if len(word) > 2
-    ]
-
-    def candidate_rank(
-        candidate: dict,
-    ) -> float:
-        """
-        Calculate a ranking score.
-
-        Higher is better.
-        """
-
-        ticker = (
-            candidate.get(
-                "ticker",
-                "",
-            )
-            .upper()
-            .strip()
-        )
-
-        company = (
-            candidate.get(
-                "company",
-                "",
-            )
-            .lower()
-            .strip()
-        )
-
-        exchange = (
-            candidate.get(
-                "exchange",
-                "",
-            )
-            .upper()
-            .strip()
-        )
-
-        asset_type = (
-            candidate.get(
-                "asset_type",
-                "",
-            )
-            .upper()
-            .strip()
-        )
-
-        yahoo_score = candidate.get(
-            "score",
-            0,
-        )
-
-        try:
-            yahoo_score = float(
-                yahoo_score
-            )
-        except Exception:
-            yahoo_score = 0.0
-
-        rank = yahoo_score
-
-        # ---------------------------------------------------------------------
-        # Actual equity gets a very large preference.
-        # ---------------------------------------------------------------------
-
-        if asset_type in {
-            "EQUITY",
-            "STOCK",
-            "COMMON STOCK",
-        }:
-
-            rank += 100_000
-
-        elif asset_type == "ETF":
-
-            rank -= 100_000
-
-        elif asset_type in {
-            "MUTUALFUND",
-            "FUND",
-            "INDEX",
-            "OPTION",
-            "FUTURE",
-            "CRYPTOCURRENCY",
-        }:
-
-            rank -= 200_000
-
-        # ---------------------------------------------------------------------
-        # US exchange preference.
-        # ---------------------------------------------------------------------
-
-        if exchange in {
-            "NASDAQ",
-            "NMS",
-            "NYSE",
-            "NYQ",
-            "NYSE ARCA",
-            "NYSEAMERICAN",
-        }:
-
-            rank += 10_000
-
-        elif (
-            "NASDAQ"
-            in exchange
-            or "NYSE"
-            in exchange
-        ):
-
-            rank += 10_000
-
-        # ---------------------------------------------------------------------
-        # Exact ticker match.
-        #
-        # Example:
-        #
-        #     User enters NVDA
-        #
-        #     NVDA should beat everything else.
-        # ---------------------------------------------------------------------
-
-        if query_lower == ticker.lower():
-
-            rank += 50_000
-
-        # ---------------------------------------------------------------------
-        # Company-name relevance.
-        #
-        # Example:
-        #
-        #     Tesla
-        #     Tesla, Inc.
-        #
-        # should receive a strong boost.
-        # ---------------------------------------------------------------------
-
-        for word in query_words:
-
-            if word in company:
-
-                rank += 5_000
-
-        # ---------------------------------------------------------------------
-        # Prefer the main company over derivative instruments.
-        #
-        # Example:
-        #
-        #     TSLZ contains Tesla-related results,
-        #     but its company name does not represent Tesla, Inc.
-        # ---------------------------------------------------------------------
-
-        if (
-            company
-            and query_lower
-            and query_lower in company
-        ):
-
-            rank += 10_000
-
-        # ---------------------------------------------------------------------
-        # Penalize leveraged/inverse ETF style names.
-        # ---------------------------------------------------------------------
-
-        derivative_terms = [
-            "inverse",
-            "2x",
-            "3x",
-            "leveraged",
-            "daily",
-            "short",
-            "ultra",
-            "bear",
-            "bull",
-        ]
-
-        for term in derivative_terms:
-
-            if term in company:
-
-                rank -= 20_000
-
-        return rank
-
-    # =========================================================================
-    # 13. Rank candidates
-    # =========================================================================
-
-    ranked_candidates = sorted(
-        candidates,
-        key=candidate_rank,
+    # Find aliases by their position in the original query so that:
+    # "Nvidia and Microsoft" -> NVDA, MSFT
+    # rather than whichever alias happens to be stored first.
+    # ------------------------------------------------------------------
+    normalized = _normalise_company_query(original_query)
+
+    alias_matches = []
+    aliases = sorted(
+        _COMPANY_ALIASES.items(),
+        key=lambda item: len(item[0]),
         reverse=True,
     )
 
-    selected = (
-        ranked_candidates[0]
+    for company, ticker in aliases:
+        for match in re.finditer(
+            rf"(?<![a-z0-9]){re.escape(company)}(?![a-z0-9])",
+            normalized,
+        ):
+            alias_matches.append({
+                "start": match.start(),
+                "end": match.end(),
+                "company": company,
+                "ticker": ticker,
+            })
+
+    # Remove overlapping alias matches, preferring the longest alias.
+    alias_matches.sort(
+        key=lambda item: (
+            item["start"],
+            -(item["end"] - item["start"]),
+        )
     )
 
-    selected_ticker = (
-        selected["ticker"]
-        .strip()
-        .upper()
-    )
+    accepted_aliases = []
+    occupied_until = -1
 
-    # =========================================================================
-    # 14. Final validation
-    # =========================================================================
+    for match in alias_matches:
+        if match["start"] < occupied_until:
+            continue
 
-    if not re.fullmatch(
-        ticker_pattern,
-        selected_ticker,
+        accepted_aliases.append(match)
+        occupied_until = match["end"]
+
+    # ------------------------------------------------------------------
+    # 3. Merge explicit ticker and alias matches by their position.
+    # ------------------------------------------------------------------
+    events = []
+
+    for match in explicit_matches:
+        ticker = match.group(0).upper()
+        if ticker not in ignored:
+            events.append({
+                "start": match.start(),
+                "ticker": ticker,
+                "company": "",
+                "resolution_method": "direct_ticker",
+                "score": 100000.0,
+            })
+
+    for match in accepted_aliases:
+        events.append({
+            "start": match["start"],
+            "ticker": match["ticker"],
+            "company": match["company"],
+            "resolution_method": "company_alias",
+            "score": 90000.0,
+        })
+
+    events.sort(key=lambda item: item["start"])
+
+    tickers = []
+    resolutions = []
+
+    for event in events:
+        ticker = event["ticker"]
+
+        if ticker in tickers:
+            continue
+
+        tickers.append(ticker)
+        resolutions.append({
+            "ticker": ticker,
+            "company": event["company"],
+            "resolution_method": event["resolution_method"],
+            "score": event["score"],
+        })
+
+    # ------------------------------------------------------------------
+    # 4. Determine whether anything actually remains unresolved.
+    #
+    # Remove all already-resolved aliases/tickers and common connective
+    # words. If nothing meaningful remains, DO NOT call DDGS.
+    # ------------------------------------------------------------------
+    unresolved_text = normalized
+
+    for match in sorted(
+        accepted_aliases,
+        key=lambda item: item["start"],
+        reverse=True,
     ):
+        unresolved_text = (
+            unresolved_text[:match["start"]]
+            + " "
+            + unresolved_text[match["end"]:]
+        )
 
+    # Explicit tickers are removed from the normalized query as well.
+    for match in reversed(explicit_matches):
+        start_pos = match.start()
+        end_pos = match.end()
+
+        # The positions are compatible with the normalized string for
+        # ordinary ASCII ticker queries. Remove defensively by token value
+        # below as well.
+        if 0 <= start_pos < len(unresolved_text):
+            unresolved_text = (
+                unresolved_text[:start_pos]
+                + " "
+                + unresolved_text[end_pos:]
+            )
+
+    unresolved_text = re.sub(
+        r"\b(and|or|with|compare|versus|vs|analyse|analyze|analysis|"
+        r"current|latest|recent|market|sentiment|behaviour|behavior|"
+        r"trend|volatility|seasonality|anomaly|news|events|"
+        r"surrounding|stock|stocks|company|companies|the)\b",
+        " ",
+        unresolved_text,
+        flags=re.IGNORECASE,
+    )
+    unresolved_text = re.sub(r"\s+", " ", unresolved_text).strip()
+
+    # If explicit tickers were found, remove any remaining standalone
+    # uppercase ticker tokens from the fallback text.
+    for ticker in tickers:
+        unresolved_text = re.sub(
+            rf"(?<![A-Za-z0-9]){re.escape(ticker)}(?![A-Za-z0-9])",
+            " ",
+            unresolved_text,
+            flags=re.IGNORECASE,
+        )
+
+    unresolved_text = re.sub(
+        r"\s+",
+        " ",
+        unresolved_text,
+    ).strip()
+
+    # ------------------------------------------------------------------
+    # 5. DDGS fallback only when an unresolved company/security remains.
+    # ------------------------------------------------------------------
+    if unresolved_text:
+        try:
+            from ddgs import DDGS
+
+            yahoo_quote_pattern = re.compile(
+                r"finance\.yahoo\.com/(?:quote|chart)/"
+                r"([A-Za-z0-9]{1,15}(?:[.-][A-Za-z0-9]{1,6})?)",
+                flags=re.IGNORECASE,
+            )
+
+            ticker_context_patterns = [
+                re.compile(
+                    r"(?:ticker|ticker\s+symbol|symbol)"
+                    r"\s*(?:is|:|-)?\s*"
+                    r"([A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?)\b",
+                    flags=re.IGNORECASE,
+                ),
+                re.compile(
+                    r"\(([A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?)\)"
+                ),
+            ]
+
+            candidates = []
+
+            with DDGS(timeout=8) as ddgs:
+                results = ddgs.text(
+                    f"{unresolved_text} stock ticker symbol",
+                    max_results=8,
+                )
+
+            for result in results or []:
+                title = str(result.get("title", "") or "")
+                body = str(result.get("body", "") or "")
+                href = str(result.get("href", "") or "")
+                blob = f"{title} {body} {href}"
+
+                symbols = set()
+
+                for match in yahoo_quote_pattern.finditer(href):
+                    symbols.add(match.group(1).upper())
+
+                for pattern in ticker_context_patterns:
+                    for match in pattern.finditer(blob):
+                        symbols.add(match.group(1).upper())
+
+                for symbol in symbols:
+                    if symbol in ignored:
+                        continue
+
+                    score = 0.0
+
+                    if "finance.yahoo.com" in href.lower():
+                        score += 50000
+
+                    if re.search(
+                        rf"\b(?:ticker|symbol)\b[^A-Za-z0-9]{{0,15}}"
+                        rf"{re.escape(symbol)}\b",
+                        blob,
+                        flags=re.IGNORECASE,
+                    ):
+                        score += 30000
+
+                    if f"({symbol.lower()})" in blob.lower():
+                        score += 20000
+
+                    candidates.append({
+                        "ticker": symbol,
+                        "company": title,
+                        "exchange": "",
+                        "asset_type": "EQUITY",
+                        "score": score,
+                        "source": href,
+                    })
+
+            best = {}
+            for candidate in candidates:
+                ticker = candidate["ticker"]
+                if (
+                    ticker not in best
+                    or candidate["score"] > best[ticker]["score"]
+                ):
+                    best[ticker] = candidate
+
+            if best:
+                selected = max(
+                    best.values(),
+                    key=lambda item: item["score"],
+                )
+                ticker = selected["ticker"]
+
+                if ticker not in tickers:
+                    tickers.append(ticker)
+                    resolutions.append({
+                        "ticker": ticker,
+                        "company": selected.get("company", ""),
+                        "resolution_method": "ddgs_search",
+                        "score": selected.get("score", 0.0),
+                    })
+
+        except Exception as exc:
+            logger.warning(
+                "DDGS ticker discovery failed for %r: %s",
+                unresolved_text,
+                exc,
+            )
+
+    if not tickers:
         return {
             "success": False,
             "query": original_query,
-            "search_query": search_query,
-            "error": (
-                "Invalid ticker returned "
-                "by Yahoo Finance."
-            ),
+            "tickers": [],
+            "resolutions": [],
+            "error": "No matching securities found.",
         }
 
-    # =========================================================================
-    # 15. Return successful resolution
-    # =========================================================================
-
-    result = {
+    return {
         "success": True,
         "query": original_query,
-        "search_query": search_query,
-        "ticker": selected_ticker,
-        "company": selected.get(
-            "company",
-            "",
+        "tickers": tickers,
+        "resolutions": resolutions,
+        "ticker": tickers[0],
+        "company": resolutions[0].get("company", ""),
+        "resolution_method": resolutions[0].get(
+            "resolution_method",
+            "unknown",
         ),
-        "exchange": selected.get(
-            "exchange",
-            "",
-        ),
-        "asset_type": selected.get(
-            "asset_type",
-            "",
-        ),
-        "resolution_method":
-            "yahoo_search",
-
-        # Keep the candidates for debugging
-        # and UI technical details.
-        "candidates": ranked_candidates[
-            :10
-        ],
     }
 
-    logger.info(
-        "Ticker resolved: %s -> %s",
-        original_query,
-        selected_ticker,
-    )
 
+def _resolve_ticker(query: str) -> dict:
+    """
+    Backward-compatible single-ticker resolver.
+
+    Multi-ticker callers should use _resolve_tickers().
+    """
+    result = _resolve_tickers(query)
+
+    if not result.get("success"):
+        return result
+
+    # Preserve the complete list while exposing the first ticker through
+    # the historical "ticker" field used by existing single-ticker tools.
+    result["ticker"] = result["tickers"][0]
     return result
 
 
@@ -1837,4 +1438,3 @@ REPORT_TOOLS = [
 # StructuredTool objects, which are intentionally not hashable, so they must
 # not be passed through `dict.fromkeys()`/`set()` for deduplication.
 # The workflow uses the specialist registries above directly.
-
