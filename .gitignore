@@ -54,4 +54,5 @@ guardrails-report.json
 
 # Archives
 *.zip
-*.tar.gz
+*.tar.gzevals/results_v2.json
+evals/results_v2.json
