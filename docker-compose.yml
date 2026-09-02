@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: finq-ai-db
+    environment:
+      POSTGRES_DB: finq
+      POSTGRES_USER: finq
+      POSTGRES_PASSWORD: finq
+    ports:
+      - "5432:5432"
+    volumes:
+      - finq_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finq -d finq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finq-ai-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://finq:finq@db:5432/finq
+      MARKET_DB_POOL_MIN: "1"
+      MARKET_DB_POOL_MAX: "5"
+      MARKET_DATA_REQUEST_DELAY: "0.75"
+      MARKET_DATA_REFRESH_DAYS: "7"
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: finq-ai-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  finq_postgres_data:

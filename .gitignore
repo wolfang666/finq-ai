@@ -54,5 +54,13 @@ guardrails-report.json
 
 # Archives
 *.zip
-*.tar.gzevals/results_v2.json
+*.tar.gz
+
+# Evaluation artifacts
 evals/results_v2.json
+
+# Terraform
+infrastructure/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info

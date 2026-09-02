@@ -39,45 +39,36 @@ function buildChatContext(analysis, targets = [], signals = {}) {
 // target; the compact signal endpoint supplies deterministic comparison data
 // for every target without waiting for several expensive full workflows.
 async function resolveAnalysisTargets(query) {
-  const stop = new Set([
-    "analyse", "analyze", "analysis", "compare", "comparison", "sentiment", "sentiments",
-    "market", "markets", "behavior", "behaviour", "behaviours", "trend", "trends",
-    "volatility", "momentum", "risk", "risks", "stock", "stocks", "share", "shares",
-    "price", "prices", "performance", "current", "latest", "recent", "about", "with",
-    "and", "or", "the", "for", "of", "to", "on", "in", "by", "is", "are", "based",
-    "using", "give", "show", "me", "what", "which", "how", "strong", "best", "worst",
-  ]);
-
+  // The backend owns entity detection and ticker resolution. Send the full
+  // natural-language query so NER can use sentence context and the backend
+  // can resolve all supported organizations in one pass.
   const found = [];
   const add = value => {
     const t = String(value || "").trim().toUpperCase();
     if (t && !found.includes(t)) found.push(t);
   };
 
-  // Explicit ticker symbols are deterministic and require no resolver call.
-  for (const token of query.match(/\b[A-Z]{1,6}(?:\.[A-Z]{1,3})?\b/g) || []) add(token);
+  try {
+    const response = await fetch("/api/watchlist/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query }),
+    });
 
-  const normalized = query.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9.\s&-]/g, " ");
+    const text = await response.text();
+    let data = {};
+    if (text.trim()) {
+      try { data = JSON.parse(text); } catch { data = {}; }
+    }
 
-  // Resolve remaining meaningful tokens so arbitrary supported company names
-  // can still work without maintaining a giant hard-coded ticker dictionary.
-  const tokens = normalized.split(/\s+/).filter(t => /^[a-z][a-z0-9.-]{2,15}$/.test(t) && !stop.has(t));
-  const candidates = Array.from(new Set(tokens)).slice(0, 8);
-  const unresolved = candidates;
-
-  const resolved = await Promise.all(unresolved.map(async candidate => {
-    try {
-      const response = await fetch("/api/watchlist/resolve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: candidate }),
-      });
-      if (!response.ok) return null;
-      const data = await response.json();
-      return data?.success && data?.ticker ? String(data.ticker).toUpperCase() : null;
-    } catch { return null; }
-  }));
-  resolved.forEach(add);
+    if (response.ok && data?.success) {
+      // `tickers` is produced by the backend resolver in query/mention order.
+      for (const ticker of data.tickers || []) add(ticker);
+      if (!found.length && data.ticker) add(data.ticker);
+    }
+  } catch (err) {
+    console.warn("Backend ticker resolution failed:", err);
+  }
 
   return found.slice(0, 8);
 }

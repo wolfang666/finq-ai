@@ -129,8 +129,11 @@ class FinQAIState(TypedDict):
     # Canonical symbols only.
     symbols: list[str]
 
-    # Primary resolved ticker.
+    # Primary resolved ticker (backward compatibility).
     ticker: str
+
+    # All resolved tickers for multi-security analysis.
+    tickers: list[str]
 
     # Resolver metadata.
     ticker_resolution: dict
@@ -353,6 +356,8 @@ def make_initial_state(
         symbols=clean_symbols,
 
         ticker="",
+
+        tickers=clean_symbols,
 
         ticker_resolution={},
 
@@ -663,15 +668,33 @@ def ticker_resolver_node(
             }
 
         # ---------------------------------------------------------------------
-        # Extract ticker.
+        # Extract all resolved tickers.
         # ---------------------------------------------------------------------
+
+        resolved_tickers = resolution.get("tickers")
+        if not isinstance(resolved_tickers, list):
+            resolved_tickers = []
+
+        resolved_tickers = [
+            str(value).strip().upper()
+            for value in resolved_tickers
+            if _looks_like_ticker(str(value).strip().upper())
+        ]
+        resolved_tickers = list(dict.fromkeys(resolved_tickers))
 
         ticker = str(
             resolution.get(
                 "ticker",
-                "",
+                resolved_tickers[0] if resolved_tickers else "",
             )
         ).strip().upper()
+
+        if ticker and ticker not in resolved_tickers and _looks_like_ticker(ticker):
+            resolved_tickers.insert(0, ticker)
+
+        # The primary ticker is always the first resolved ticker.
+        if resolved_tickers:
+            ticker = resolved_tickers[0]
 
         # ---------------------------------------------------------------------
         # Never allow natural language to become a ticker.
@@ -743,14 +766,15 @@ def ticker_resolver_node(
 
             "ticker": ticker,
 
-            "symbols": [
-                ticker
-            ],
+            "tickers": resolved_tickers,
+
+            "symbols": resolved_tickers,
 
             "ticker_resolution": {
                 **resolution,
                 "success": True,
                 "ticker": ticker,
+                "tickers": resolved_tickers,
                 "method": (
                     "natural_language"
                 ),
@@ -853,6 +877,7 @@ def supervisor_node(
         "ticker",
         "",
     )
+    tickers = state.get("tickers") or state.get("symbols") or ([ticker] if ticker else [])
 
     # =========================================================================
     # Do not continue without ticker.
@@ -1002,10 +1027,11 @@ def supervisor_node(
             logger.info(
                 (
                     "Supervisor -> %s "
-                    "| ticker=%s"
+                    "| ticker=%s | tickers=%s"
                 ),
                 agent_name,
                 ticker,
+                tickers,
             )
 
             return {
@@ -1609,7 +1635,13 @@ def _make_agent_node(
                         "ticker_resolution",
                         {},
                     )
-                )[:2000]
+                )[:4000]
+            )
+            context_parts.append(
+                "Resolved tickers (analyse ALL of these):\n"
+                + ", ".join(
+                    state.get("tickers") or state.get("symbols") or ([ticker] if ticker else [])
+                )
             )
 
         # =====================================================================
@@ -1639,6 +1671,10 @@ If data is unavailable, explicitly say that
 the data is unavailable.
 
 The resolved ticker is authoritative.
+
+For multi-ticker requests, analyse EVERY ticker in the resolved tickers list.
+Do not silently drop secondary tickers. Keep findings and sentiment separated
+by ticker where appropriate.
 """
         )
 
@@ -1715,7 +1751,9 @@ The resolved ticker is authoritative.
 
             # Guard user-facing report output without another model call.
             if agent_name == "report":
-                allowed_report_tickers = [ticker] if ticker else []
+                allowed_report_tickers = list(dict.fromkeys(
+                    state.get("tickers") or state.get("symbols") or ([ticker] if ticker else [])
+                ))
                 guard_ok, guard_reason = validate_output(
                     output_text,
                     allowed_tickers=allowed_report_tickers,
@@ -2050,11 +2088,73 @@ The resolved ticker is authoritative.
 
             }
 
-    node_fn.__name__ = (
-        f"{agent_name}_node"
-    )
+    # -------------------------------------------------------------------------
+    # Multi-ticker orchestration wrapper
+    # -------------------------------------------------------------------------
+    # Keep the existing specialist as a single-ticker worker, then fan out
+    # multi-ticker requests and aggregate the outputs by ticker. The report
+    # agent remains a single invocation over the complete aggregated state.
+    single_node_fn = node_fn
 
-    return node_fn
+    def multi_ticker_node(state: FinQAIState) -> dict:
+        resolved = state.get("tickers") or state.get("symbols") or []
+        if not resolved:
+            primary = state.get("ticker", "")
+            resolved = [primary] if primary else []
+
+        resolved = list(dict.fromkeys(
+            str(symbol).strip().upper()
+            for symbol in resolved
+            if isinstance(symbol, str) and symbol.strip()
+        ))
+
+        if agent_name == "report" or len(resolved) <= 1:
+            return single_node_fn(state)
+
+        aggregated: dict[str, Any] = {}
+        last_update: dict[str, Any] = {}
+        original = dict(state)
+
+        for symbol in resolved:
+            per_ticker_state = dict(original)
+            per_ticker_state["ticker"] = symbol
+            per_ticker_state["tickers"] = resolved
+            per_ticker_state["symbols"] = [symbol]
+
+            # If an upstream specialist has already been fanned out, pass only
+            # this ticker's evidence to the current specialist.
+            for field in ("research_findings", "sentiment_analysis", "anomaly_results"):
+                value = original.get(field)
+                if isinstance(value, dict) and symbol in value and isinstance(value[symbol], dict):
+                    per_ticker_state[field] = value[symbol]
+
+            result = single_node_fn(per_ticker_state)
+            field = {
+                "research": "research_findings",
+                "sentiment": "sentiment_analysis",
+                "anomaly": "anomaly_results",
+            }.get(agent_name)
+
+            if field and isinstance(result.get(field), dict):
+                aggregated[symbol] = result[field]
+            last_update = result
+
+        field = {
+            "research": "research_findings",
+            "sentiment": "sentiment_analysis",
+            "anomaly": "anomaly_results",
+        }.get(agent_name)
+
+        if field:
+            last_update[field] = aggregated
+
+        last_update["ticker"] = resolved[0] if resolved else ""
+        last_update["tickers"] = resolved
+        last_update["symbols"] = resolved
+        return last_update
+
+    multi_ticker_node.__name__ = f"{agent_name}_node"
+    return multi_ticker_node
 
 
 # =============================================================================
@@ -2315,6 +2415,7 @@ def run_analysis(
             workflow_span,
             {
                 "ticker": final_state.get("ticker", ""),
+                "tickers": final_state.get("tickers", []),
                 "completed_agents": final_state.get("completed_agents", []),
                 "error_count": len(final_state.get("error_log", [])),
             },
@@ -2328,7 +2429,7 @@ def run_analysis(
     logger.info(
         (
             "Workflow complete: "
-            "%.1fs | ticker=%s | "
+            "%.1fs | ticker=%s | tickers=%s | "
             "agents=%s | errors=%d"
         ),
         elapsed,
@@ -2336,6 +2437,10 @@ def run_analysis(
         final_state.get(
             "ticker",
             "",
+        ),
+        final_state.get(
+            "tickers",
+            [],
         ),
 
         final_state.get(

@@ -9,7 +9,11 @@ import json
 import logging
 import re
 from langchain_core.tools import tool
-
+from ai_core.entity_resolution.ner import extract_organizations
+from ai_core.entity_resolution.ticker_similarity import (
+    TICKER_UNIVERSE,
+    resolve_entity,
+)
 logger = logging.getLogger("finqai.tools")
 
 # Market-analysis functions are optional at import time so the tool layer can
@@ -34,40 +38,61 @@ except Exception as exc:  # pragma: no cover - defensive optional dependency pat
     _scan_market = None
 
 
+
 def _normalise_company_query(query: str) -> str:
-    """Normalise a company/security phrase for deterministic matching."""
+    """Normalise an extracted company/security phrase."""
     query = (query or "").strip().lower()
+    query = re.sub(r"[’']s\b", "", query)
     query = re.sub(r"[’']", "", query)
     query = re.sub(r"[^a-z0-9.\-\s]", " ", query)
-    query = re.sub(r"\s+", " ", query).strip()
-    return query
+    return re.sub(r"\s+", " ", query).strip()
 
 
-# High-confidence aliases. DDGS remains the fallback for unknown companies.
-_COMPANY_ALIASES = {
-    "nvidia": "NVDA",
-    "nvidia corporation": "NVDA",
-    "nvidia corp": "NVDA",
-    "apple": "AAPL",
-    "apple inc": "AAPL",
-    "apple incorporated": "AAPL",
-    "tesla": "TSLA",
-    "tesla motors": "TSLA",
-    "tesla inc": "TSLA",
-    "microsoft": "MSFT",
-    "microsoft corporation": "MSFT",
-    "microsoft corp": "MSFT",
-}
+def _extract_ner_organizations(query: str) -> list[str]:
+    """Extract company/organization mentions using the NER layer.
+
+    NER identifies entities only. It does not assign tickers.
+    """
+    try:
+        entities = extract_organizations(query)
+    except Exception as exc:
+        logger.debug("Organization NER failed for %r: %s", query, exc)
+        return []
+
+    if not entities:
+        return []
+
+    organizations: list[str] = []
+    seen: set[str] = set()
+
+    for entity in entities:
+        if isinstance(entity, str):
+            value = entity
+        elif isinstance(entity, dict):
+            value = (
+                entity.get("text")
+                or entity.get("word")
+                or entity.get("entity")
+                or entity.get("name")
+                or entity.get("organization")
+            )
+        else:
+            value = getattr(entity, "text", None)
+
+        value = str(value or "").strip()
+        normalized = _normalise_company_query(value)
+        if not normalized or normalized in seen:
+            continue
+
+        seen.add(normalized)
+        organizations.append(value)
+
+    return organizations
 
 
-def _is_explicit_ticker(value: str) -> bool:
-    """Only uppercase tokens are treated as explicit ticker symbols."""
-    return bool(
-        re.fullmatch(
-            r"[A-Z0-9]{1,15}(?:[.-][A-Z0-9]{1,6})?",
-            value.strip(),
-        )
-    )
+def _is_supported_ticker(value: str) -> bool:
+    """Return True only for one of FinQ's current 50 supported tickers."""
+    return value.strip().upper() in TICKER_UNIVERSE
 
 
 def _resolve_tickers(query: str) -> dict:
@@ -75,14 +100,15 @@ def _resolve_tickers(query: str) -> dict:
     Resolve one or more securities from a natural-language query.
 
     Resolution order:
-      1. Explicit uppercase ticker symbols, preserving query order.
-      2. Deterministic company aliases, preserving query order.
-      3. DDGS discovery only for genuinely unresolved text.
+      1. Explicit supported ticker symbols.
+      2. NER organization/entity detection.
+      3. Deterministic character n-gram similarity search over FinQ's
+         supported 50-ticker universe.
 
-    No yfinance Search/validation is performed here.
+    The similarity layer is deliberately local and deterministic. It does not
+    call an LLM, Yahoo Finance, or a web search.
     """
     original_query = (query or "").strip()
-
     if not original_query:
         return {
             "success": False,
@@ -92,103 +118,133 @@ def _resolve_tickers(query: str) -> dict:
             "error": "Empty query.",
         }
 
-    ignored = {
-        "THE", "AND", "OR", "WITH", "FROM", "THIS", "THAT",
-        "WHAT", "LATEST", "NEWS", "MARKET", "STOCK", "STOCKS",
-        "SHARE", "SHARES", "CURRENT", "ANALYSE", "ANALYZE",
-        "SENTIMENT", "TREND", "PRICE", "RISK", "API", "HTTP",
-        "HTTPS", "JSON", "URL",
-    }
-
-    # ------------------------------------------------------------------
-    # 1. Explicit uppercase ticker symbols.
-    # ------------------------------------------------------------------
-    explicit_matches = list(
-        re.finditer(
-            r"(?<![A-Za-z0-9])[A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?(?![A-Za-z0-9])",
-            original_query,
-        )
+    # Explicit tickers remain the highest-confidence path. Only supported
+    # symbols are accepted because the current FinQ market cache is scoped to
+    # this 50-stock universe.
+    explicit_pattern = re.compile(
+        r"(?<![A-Za-z0-9])[A-Za-z]{1,15}(?:[.-][A-Za-z0-9]{1,6})?(?![A-Za-z0-9])",
+        re.IGNORECASE,
     )
+    events: list[dict] = []
 
-    # ------------------------------------------------------------------
-    # 2. Known company aliases.
-    #
-    # Find aliases by their position in the original query so that:
-    # "Nvidia and Microsoft" -> NVDA, MSFT
-    # rather than whichever alias happens to be stored first.
-    # ------------------------------------------------------------------
-    normalized = _normalise_company_query(original_query)
-
-    alias_matches = []
-    aliases = sorted(
-        _COMPANY_ALIASES.items(),
-        key=lambda item: len(item[0]),
-        reverse=True,
-    )
-
-    for company, ticker in aliases:
-        for match in re.finditer(
-            rf"(?<![a-z0-9]){re.escape(company)}(?![a-z0-9])",
-            normalized,
-        ):
-            alias_matches.append({
-                "start": match.start(),
-                "end": match.end(),
-                "company": company,
-                "ticker": ticker,
-            })
-
-    # Remove overlapping alias matches, preferring the longest alias.
-    alias_matches.sort(
-        key=lambda item: (
-            item["start"],
-            -(item["end"] - item["start"]),
-        )
-    )
-
-    accepted_aliases = []
-    occupied_until = -1
-
-    for match in alias_matches:
-        if match["start"] < occupied_until:
-            continue
-
-        accepted_aliases.append(match)
-        occupied_until = match["end"]
-
-    # ------------------------------------------------------------------
-    # 3. Merge explicit ticker and alias matches by their position.
-    # ------------------------------------------------------------------
-    events = []
-
-    for match in explicit_matches:
+    for match in explicit_pattern.finditer(original_query):
         ticker = match.group(0).upper()
-        if ticker not in ignored:
+        if _is_supported_ticker(ticker):
             events.append({
                 "start": match.start(),
                 "ticker": ticker,
                 "company": "",
                 "resolution_method": "direct_ticker",
-                "score": 100000.0,
+                "score": 1.0,
+                "matched_entity": ticker,
             })
 
-    for match in accepted_aliases:
+    # NER is the primary source of company/entity mentions for the similarity
+    # resolver. This keeps financial command words out of the search index.
+    organizations = _extract_ner_organizations(original_query)
+
+    # ------------------------------------------------------------------
+    # Deterministic fallback when NER misses an entity.
+    # ------------------------------------------------------------------
+    # NER is useful for identifying organization spans, but it must not be
+    # treated as the only source of truth. In particular, short company names
+    # such as "Google" may occasionally receive no ORG tag. Because FinQ's
+    # supported universe is fixed, we can safely scan the query for exact
+    # company/alias phrases and then use the same local similarity resolver.
+    # This is generic: it does not depend on words such as "compare",
+    # "analyse", "show", etc.
+    fallback_entities: list[str] = []
+    normalized_query = _normalise_company_query(original_query)
+    query_words = normalized_query.split()
+
+    # Build a small alias lookup from the same authoritative resolver
+    # vocabulary. Exact token-sequence matches are preferred over fuzzy
+    # matches and therefore avoid accidental matches on ordinary query words.
+    # Probe bounded contiguous spans. An exact company alias will score 1.0;
+    # ordinary financial instruction text normally remains below the
+    # conservative threshold. Keep this fallback bounded so it stays cheap.
+    max_span = min(len(query_words), 6)
+    ner_normalized = {
+        _normalise_company_query(value)
+        for value in organizations
+    }
+    for size in range(max_span, 0, -1):
+        for start in range(0, len(query_words) - size + 1):
+            phrase = " ".join(query_words[start:start + size])
+            if not phrase or phrase in ner_normalized:
+                continue
+
+            fallback = resolve_entity(phrase)
+            if fallback is None:
+                continue
+
+            # Exact/very-high confidence matches are appropriate for recovering
+            # entities that NER missed. Require a stronger threshold than the
+            # normal resolver threshold so generic words are not promoted to
+            # stocks.
+            if fallback["score"] < 0.85:
+                continue
+
+            # Do not accept a candidate if it overlaps an already detected NER
+            # span for the same text; duplicate tickers are removed later.
+            fallback_entities.append(phrase)
+
+    organizations.extend(fallback_entities)
+
+    # Direct/simple input fallback. This handles "Tesla", "tesla inc", "TSLA",
+    # and similar watchlist-box input even when NER returns no entity.
+    if not organizations:
+        compact_words = re.findall(r"[A-Za-z0-9.\-]+", original_query)
+        if 1 <= len(compact_words) <= 6:
+            fallback = resolve_entity(original_query)
+            if fallback is not None:
+                organizations = [original_query]
+                logger.info(
+                    "NER returned no organization; direct similarity fallback "
+                    "resolved %r -> %s (score=%.3f)",
+                    original_query,
+                    fallback["ticker"],
+                    fallback["score"],
+                )
+
+    for organization in organizations:
+        resolved = resolve_entity(organization)
+        if resolved is None:
+            logger.info(
+                "Ticker similarity: no supported match for NER entity=%r",
+                organization,
+            )
+            continue
+
+        # Locate the entity in the original query for stable output ordering.
+        start = original_query.lower().find(organization.lower())
         events.append({
-            "start": match["start"],
-            "ticker": match["ticker"],
-            "company": match["company"],
-            "resolution_method": "company_alias",
-            "score": 90000.0,
+            "start": start if start >= 0 else len(original_query),
+            "ticker": resolved["ticker"],
+            "company": resolved["company"],
+            "resolution_method": resolved["resolution_method"],
+            "score": resolved["score"],
+            "matched_entity": organization,
+            "matched_name": resolved.get("matched_name", ""),
+            "candidates": resolved.get("candidates", []),
         })
 
-    events.sort(key=lambda item: item["start"])
+        logger.info(
+            "Ticker similarity: entity=%r -> %s (score=%.3f)",
+            organization,
+            resolved["ticker"],
+            resolved["score"],
+        )
 
-    tickers = []
-    resolutions = []
+    # Preserve the user's mention order and remove duplicates. Direct tickers
+    # win over an NER match for the same canonical symbol.
+    events.sort(key=lambda item: (item["start"], item["resolution_method"] != "direct_ticker"))
+
+    tickers: list[str] = []
+    resolutions: list[dict] = []
 
     for event in events:
         ticker = event["ticker"]
-
         if ticker in tickers:
             continue
 
@@ -198,177 +254,10 @@ def _resolve_tickers(query: str) -> dict:
             "company": event["company"],
             "resolution_method": event["resolution_method"],
             "score": event["score"],
+            "matched_entity": event.get("matched_entity", ""),
+            "matched_name": event.get("matched_name", ""),
+            "candidates": event.get("candidates", []),
         })
-
-    # ------------------------------------------------------------------
-    # 4. Determine whether anything actually remains unresolved.
-    #
-    # Remove all already-resolved aliases/tickers and common connective
-    # words. If nothing meaningful remains, DO NOT call DDGS.
-    # ------------------------------------------------------------------
-    unresolved_text = normalized
-
-    for match in sorted(
-        accepted_aliases,
-        key=lambda item: item["start"],
-        reverse=True,
-    ):
-        unresolved_text = (
-            unresolved_text[:match["start"]]
-            + " "
-            + unresolved_text[match["end"]:]
-        )
-
-    # Explicit tickers are removed from the normalized query as well.
-    for match in reversed(explicit_matches):
-        start_pos = match.start()
-        end_pos = match.end()
-
-        # The positions are compatible with the normalized string for
-        # ordinary ASCII ticker queries. Remove defensively by token value
-        # below as well.
-        if 0 <= start_pos < len(unresolved_text):
-            unresolved_text = (
-                unresolved_text[:start_pos]
-                + " "
-                + unresolved_text[end_pos:]
-            )
-
-    unresolved_text = re.sub(
-        r"\b(and|or|with|compare|versus|vs|analyse|analyze|analysis|"
-        r"current|latest|recent|market|sentiment|behaviour|behavior|"
-        r"trend|volatility|seasonality|anomaly|news|events|"
-        r"surrounding|stock|stocks|company|companies|the)\b",
-        " ",
-        unresolved_text,
-        flags=re.IGNORECASE,
-    )
-    unresolved_text = re.sub(r"\s+", " ", unresolved_text).strip()
-
-    # If explicit tickers were found, remove any remaining standalone
-    # uppercase ticker tokens from the fallback text.
-    for ticker in tickers:
-        unresolved_text = re.sub(
-            rf"(?<![A-Za-z0-9]){re.escape(ticker)}(?![A-Za-z0-9])",
-            " ",
-            unresolved_text,
-            flags=re.IGNORECASE,
-        )
-
-    unresolved_text = re.sub(
-        r"\s+",
-        " ",
-        unresolved_text,
-    ).strip()
-
-    # ------------------------------------------------------------------
-    # 5. DDGS fallback only when an unresolved company/security remains.
-    # ------------------------------------------------------------------
-    if unresolved_text:
-        try:
-            from ddgs import DDGS
-
-            yahoo_quote_pattern = re.compile(
-                r"finance\.yahoo\.com/(?:quote|chart)/"
-                r"([A-Za-z0-9]{1,15}(?:[.-][A-Za-z0-9]{1,6})?)",
-                flags=re.IGNORECASE,
-            )
-
-            ticker_context_patterns = [
-                re.compile(
-                    r"(?:ticker|ticker\s+symbol|symbol)"
-                    r"\s*(?:is|:|-)?\s*"
-                    r"([A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?)\b",
-                    flags=re.IGNORECASE,
-                ),
-                re.compile(
-                    r"\(([A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?)\)"
-                ),
-            ]
-
-            candidates = []
-
-            with DDGS(timeout=8) as ddgs:
-                results = ddgs.text(
-                    f"{unresolved_text} stock ticker symbol",
-                    max_results=8,
-                )
-
-            for result in results or []:
-                title = str(result.get("title", "") or "")
-                body = str(result.get("body", "") or "")
-                href = str(result.get("href", "") or "")
-                blob = f"{title} {body} {href}"
-
-                symbols = set()
-
-                for match in yahoo_quote_pattern.finditer(href):
-                    symbols.add(match.group(1).upper())
-
-                for pattern in ticker_context_patterns:
-                    for match in pattern.finditer(blob):
-                        symbols.add(match.group(1).upper())
-
-                for symbol in symbols:
-                    if symbol in ignored:
-                        continue
-
-                    score = 0.0
-
-                    if "finance.yahoo.com" in href.lower():
-                        score += 50000
-
-                    if re.search(
-                        rf"\b(?:ticker|symbol)\b[^A-Za-z0-9]{{0,15}}"
-                        rf"{re.escape(symbol)}\b",
-                        blob,
-                        flags=re.IGNORECASE,
-                    ):
-                        score += 30000
-
-                    if f"({symbol.lower()})" in blob.lower():
-                        score += 20000
-
-                    candidates.append({
-                        "ticker": symbol,
-                        "company": title,
-                        "exchange": "",
-                        "asset_type": "EQUITY",
-                        "score": score,
-                        "source": href,
-                    })
-
-            best = {}
-            for candidate in candidates:
-                ticker = candidate["ticker"]
-                if (
-                    ticker not in best
-                    or candidate["score"] > best[ticker]["score"]
-                ):
-                    best[ticker] = candidate
-
-            if best:
-                selected = max(
-                    best.values(),
-                    key=lambda item: item["score"],
-                )
-                ticker = selected["ticker"]
-
-                if ticker not in tickers:
-                    tickers.append(ticker)
-                    resolutions.append({
-                        "ticker": ticker,
-                        "company": selected.get("company", ""),
-                        "resolution_method": "ddgs_search",
-                        "score": selected.get("score", 0.0),
-                    })
-
-        except Exception as exc:
-            logger.warning(
-                "DDGS ticker discovery failed for %r: %s",
-                unresolved_text,
-                exc,
-            )
 
     if not tickers:
         return {
@@ -376,7 +265,10 @@ def _resolve_tickers(query: str) -> dict:
             "query": original_query,
             "tickers": [],
             "resolutions": [],
-            "error": "No matching securities found.",
+            "error": (
+                "No supported company/entity was detected. "
+                "FinQ currently supports 50 configured tickers."
+            ),
         }
 
     return {
@@ -386,54 +278,26 @@ def _resolve_tickers(query: str) -> dict:
         "resolutions": resolutions,
         "ticker": tickers[0],
         "company": resolutions[0].get("company", ""),
-        "resolution_method": resolutions[0].get(
-            "resolution_method",
-            "unknown",
-        ),
+        "resolution_method": resolutions[0]["resolution_method"],
     }
 
 
 def _resolve_ticker(query: str) -> dict:
-    """
-    Backward-compatible single-ticker resolver.
-
-    Multi-ticker callers should use _resolve_tickers().
-    """
-    result = _resolve_tickers(query)
-
-    if not result.get("success"):
-        return result
-
-    # Preserve the complete list while exposing the first ticker through
-    # the historical "ticker" field used by existing single-ticker tools.
-    result["ticker"] = result["tickers"][0]
-    return result
+    """Backward-compatible single-ticker resolver."""
+    return _resolve_tickers(query)
 
 
 @tool
-def resolve_ticker(
-    query: str,
-) -> str:
+def resolve_ticker(query: str) -> str:
     """
-    Resolve any company name, security name, or ticker
-    mentioned by the user to a canonical market ticker.
+    Resolve supported company names/entities or explicit tickers.
 
-    This tool dynamically searches Yahoo Finance.
+    Company resolution is:
+        natural-language query -> NER -> similarity search -> canonical ticker
 
-    Examples:
-        "Nvidia" -> NVDA
-        "Palantir" -> PLTR
-        "Apple" -> AAPL
-        "AMD" -> AMD
-        "Reliance Industries" -> RELIANCE.NS
-
-    Do NOT invent ticker symbols.
+    Multiple supported securities are preserved in query order.
     """
-
-    return json.dumps(
-        _resolve_ticker(query),
-        indent=2,
-    )
+    return json.dumps(_resolve_ticker(query), indent=2)
 
 
 @tool
